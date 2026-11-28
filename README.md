@@ -93,7 +93,7 @@ omarchy-display-text-size reset
 
 The open window follows either command within about two seconds. It zooms its whole content by the size over Omarchy's default of 12 px, so 16 px draws everything a third larger: the text, the radar, the icons, and the spacing between them, in the layout that was designed at 12 px. The window's minimum size grows with it, and the window grows when it has to; it never shrinks on its own.
 
-The zoom stops where the window's minimum would no longer fit the screen above Omarchy's bar, so 20 px on a 1080p screen draws about 1.54 times as large rather than 1.67. That limit only ever holds the zoom back, and never below 1: at 12 px the window is exactly what it always was, on any screen. The size the window opens at follows the text size too, once, when the app starts, and fits the monitor it opens on.
+The zoom stops where the window's minimum would no longer fit the screen less Omarchy's bar, so 20 px on a 1080p screen draws about 1.54 times as large rather than 1.67. That limit only ever holds the zoom back, and never below 1: at 12 px the window is exactly what it always was, on any screen. The size the window opens at follows the text size too, once, when the app starts, and fits the monitor it opens on.
 
 AllesBuien reads only the `[font] base-size` line that command writes to `~/.config/omarchy/shell.toml`. A theme's own text size is not followed, and no stock theme sets one.
 
@@ -162,7 +162,7 @@ Unattended, use this only when passwordless sudo is already authorised for the e
 
 ```bash
 bin/install
-sudo -n /usr/bin/pacman -U --noconfirm "$(pwd)/pkgbuild/allesbuien-0.2.0-1-x86_64.pkg.tar.zst"
+sudo -n /usr/bin/pacman -U --noconfirm "$(pwd)/pkgbuild/allesbuien-0.3.0-1-x86_64.pkg.tar.zst"
 ```
 
 Remove the package again with the matching non-interactive command:
