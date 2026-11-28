@@ -51,6 +51,9 @@ renames that section after itself and its date.
   limit is now refused, before its body is read when it declares its length, and fails its
   request like any other failure; metadata listing more frames is cut to its first 32.
   SECURITY.md lists the limits and the measurements behind them.
+- The `url` crate is at 2.5.9, which fixes RUSTSEC-2026-0592: `Url::origin()` overflowed the
+  stack on a URL nesting many `blob:` prefixes. Nothing in AllesBuien or the HTTP crates it uses
+  calls `Url::origin()`, so 0.2.0 was not exposed, but it shipped the affected version.
 
 ## [0.2.0] - 2026-10-29
 
