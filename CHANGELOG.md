@@ -9,13 +9,15 @@ renames that section after itself and its date.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
 ### Added
 
 - Text size following. The window zooms its whole content with `omarchy-display-text-size`
-  within about two seconds, by the size over Omarchy's default of 12 px, with its minimum size
-  growing to match and the zoom capped where that minimum would no longer fit the screen above
-  the bar. The window opens at the zoomed size, fitted to the monitor it opens on, and at 12 px
-  is exactly as before.
+  within about two seconds, by the size over Omarchy's default of 12 px. Its minimum size follows
+  the zoom, smaller below 12 px and larger above, and the zoom is capped where that minimum would
+  no longer fit the screen less Omarchy's bar. The window opens at the zoomed size, fitted to the
+  monitor it opens on, and at 12 px is exactly as before.
 - Build provenance for the release package: an attestation, signed by the release workflow, that
   ties the package's digest to the run that built it, the tag, and its commit. SECURITY.md shows
   how `gh attestation verify` checks it. The bar widget's own check, the committed digest, is
@@ -24,20 +26,22 @@ renames that section after itself and its date.
 ### Changed
 
 - The rain expectation is read from `gps.buienradar.nl/getrr.php`, the address Buienradar's
-  free-data terms give for it, where 0.2.0 read the address behind it. Buienradar forwards the
-  request, which carries the location, to `gadgets.buienradar.nl`, and the app follows that
-  forward over HTTPS only.
+  free-data terms give for it. 0.2.0 read `gpsgadget.buienradar.nl`, where getrr.php used to
+  forward. It now forwards the request, which carries the location, to `gadgets.buienradar.nl`,
+  and the app follows that forward over HTTPS only.
 
 ### Fixed
 
-- The bar icon no longer keeps the urgent colour after an update until the next click, as 0.2.0's
-  did. After a click that opens the floating terminal, the widget checks again every five
-  seconds, on every monitor, until the app is current or ten minutes have passed, so the icon
-  returns to its ordinary colour within about five seconds of the update finishing.
+- After an update made from the bar icon, the icon no longer keeps the urgent colour until the
+  next click, as 0.2.0's did. After a click that opens the floating terminal, the widget checks
+  again every five seconds, on every monitor, until the app is current or ten minutes have
+  passed, so the icon returns to its ordinary colour within about five seconds of the update
+  finishing. An update that finishes more than ten minutes after the click still waits for the
+  next click.
 - The bar widget leaves alone an `allesbuien` that another package provides under its own name,
   such as an `allesbuien-bin`, and opens it on a click, as it already did for any other package's
   binary. 0.2.0's check took that package's files for its own and failed, dimming the icon and
-  saying the check had failed. No package provides `allesbuien` that way yet.
+  saying the check had failed. AllesBuien publishes no such package yet.
 - The notice for a location outside the Dutch radar no longer says the map stays empty, as
   0.2.0's did. The radar plays there as it does anywhere and only the place's marker is missing,
   so the notice now says that instead.
@@ -45,12 +49,14 @@ renames that section after itself and its date.
 ### Security
 
 - Every answer from Buienradar is read under a limit for its kind, and a radar run accepts at
-  most 32 frames, as the Omarchy plugin marketplace's review of 0.2.0 suggested. 0.2.0 read each
-  answer whole, bounded only by its timeout, and downloaded every frame the radar's metadata
-  listed, so an unusually large answer could exhaust memory or disk space. An answer past its
-  limit is now refused, before its body is read when it declares its length, and fails its
-  request like any other failure; metadata listing more frames is cut to its first 32.
-  SECURITY.md lists the limits and the measurements behind them.
+  most 32 frames. The Omarchy plugin marketplace's review of 0.2.0 noted that nothing limited the
+  size of a radar run, and the same held for every answer: 0.2.0 read each answer whole, bounded
+  only by its timeout, and downloaded every frame the radar's metadata listed, so an unusually
+  large answer could exhaust memory or disk space. An answer past its limit is now refused,
+  before its body is read when it declares its length, and fails its request like any other
+  failure; metadata listing more frames is cut to its first 32. The limits cap one answer and
+  one run, not the radar cache on disk as a whole; SECURITY.md lists them, the measurements
+  behind them, and what they leave unbounded.
 - The `url` crate is at 2.5.9, which fixes RUSTSEC-2026-0592: `Url::origin()` overflowed the
   stack on a URL nesting many `blob:` prefixes. Nothing in AllesBuien or the HTTP crates it uses
   calls `Url::origin()`, so 0.2.0 was not exposed, but it shipped the affected version.
@@ -169,6 +175,7 @@ renames that section after itself and its date.
 Bron: Buienradar.nl — weather data is used non-commercially with the attribution its terms
 require.
 
-[Unreleased]: https://github.com/robi42/AllesBuien/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/robi42/AllesBuien/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/robi42/AllesBuien/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/robi42/AllesBuien/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/robi42/AllesBuien/releases/tag/v0.1.0
