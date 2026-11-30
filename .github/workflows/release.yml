@@ -43,11 +43,37 @@ jobs:
       # but no repository; the package is built from a checkout like the one
       # CI tests.
       #
+      # From Omarchy's stable mirror rather than Arch's, through the line
+      # Omarchy's own mirrorlist-stable holds, so the package is built against
+      # what an Omarchy machine on the default stable channel runs. That channel
+      # serves Arch's packages weeks after Arch does, and the widget refuses a
+      # package built against a newer qt6-declarative than the installed one:
+      # the first build of 0.3.0, against Arch's Qt 6.12.1 while the mirror
+      # still served 6.12.0, would have been refused on every such machine.
+      # The image is newer than the mirror too, so -Suu, not -Su, moves every
+      # package it holds back to the mirror's version, glibc, gcc-libs and the
+      # compiler among them whenever the image's are newer, since the binary
+      # could bind their newer symbols. A package the mirror does not carry at
+      # all is removed first, because -Suu keeps it: openssl-3, the one there
+      # was on 2026-11-30, ships two libraries the mirror's openssl ships too,
+      # and would stop the sync on conflicting files. Nothing the build needs
+      # is among them, since the mirror serves all of that. The mirror chooses
+      # only which of Arch's packages the build gets; pacman still checks each
+      # one's signature against Arch's keyring, as from any mirror. ci.yml
+      # holds the same lines, so CI tests on the same packages; change both
+      # together.
+      #
       # rustup rather than pacman's rust: bin/build asserts Cargo 1.99.1 to match
       # rust-toolchain.toml, and a rolling distribution ships whatever it ships.
       - name: Install release dependencies
         run: |
-          pacman -Syu --noconfirm --needed git rustup lld qt6-base qt6-declarative
+          # pacman, not the shell, expands $repo and $arch.
+          # shellcheck disable=SC2016
+          echo 'Server = https://stable-mirror.omarchy.org/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          pacman -Sy --noconfirm
+          mapfile -t foreign < <(pacman -Qmq)
+          if (( ${#foreign[@]} )); then pacman -Rdd --noconfirm "${foreign[@]}"; fi
+          pacman -Suu --noconfirm --needed git rustup lld qt6-base qt6-declarative
           rustup default 1.99.1
           chmod -R a+rX /usr/local/rustup
 

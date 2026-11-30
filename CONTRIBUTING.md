@@ -24,7 +24,7 @@ mise install
 
 That installs every tool `mise.toml` pins, from Rust 1.99.1 with its components to lefthook, as README's [Development](README.md#development) section lists them. It also trusts the checkout's `mise.toml` without asking, and installs the pre-commit hook that runs `cargo fmt --all --check` and `bin/check-fast` before every commit. If you only want to build, rustup alone is enough: `rust-toolchain.toml` selects 1.99.1.
 
-Not on Arch? Replay the quality job of [`.github/workflows/ci.yml`](.github/workflows/ci.yml) in an `archlinux:base-devel` container: its environment, then its steps in order, from the pacman line that installs Qt and rustup to `bin/test`.
+Not on Arch? Replay the quality job of [`.github/workflows/ci.yml`](.github/workflows/ci.yml) in an `archlinux:base-devel` container: its environment, then its steps in order, from the line that points pacman at Omarchy's stable mirror to `bin/test`.
 
 ## The fast loop
 

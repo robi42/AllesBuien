@@ -29,6 +29,13 @@ renames that section after itself and its date.
   free-data terms give for it. 0.2.0 read `gpsgadget.buienradar.nl`, where getrr.php used to
   forward. It now forwards the request, which carries the location, to `gadgets.buienradar.nl`,
   and the app follows that forward over HTTPS only.
+- The release package is built against the packages Omarchy's stable mirror serves, the ones
+  `omarchy-update` keeps a machine on Omarchy's default stable channel at, rather than Arch's
+  current ones, and CI tests on the same packages. The bar widget refuses a package built against
+  a newer Qt than the one installed, and that channel serves Arch's packages weeks after Arch
+  does: this release's first build, against Arch's Qt 6.12.1 while the channel served 6.12.0,
+  would have been refused on every machine on that channel kept current with `omarchy-update`,
+  and was never published.
 
 ### Fixed
 

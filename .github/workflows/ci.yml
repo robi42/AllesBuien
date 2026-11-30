@@ -47,10 +47,24 @@ jobs:
       #
       # shellcheck and actionlint come from pacman rather than from the mise
       # pins the working copy uses. The skew is deliberate and bounded: both are
-      # linters, both fail loudly, and a rule a newer release adds surfaces as a
-      # red run here instead of as a check that quietly stopped applying.
+      # linters, both fail loudly, and whichever side runs the newer release, a
+      # rule it adds surfaces as a red run there instead of as a check that
+      # quietly stopped applying.
+      #
+      # From Omarchy's stable mirror, the way release.yml installs its own,
+      # whose comment says why, and why a package the mirror does not carry is
+      # removed first: so the gate runs on the Qt, glibc, and compiler the
+      # release is built with, not on Arch's newer ones. The mirror lines are
+      # release.yml's; change both together.
       - name: Install system dependencies and Rust
-        run: pacman -Syu --noconfirm git rustup qt6-base qt6-declarative shellcheck actionlint && rustup default 1.99.1 && rustup component add llvm-tools-preview
+        run: |
+          # pacman, not the shell, expands $repo and $arch.
+          # shellcheck disable=SC2016
+          echo 'Server = https://stable-mirror.omarchy.org/$repo/os/$arch' > /etc/pacman.d/mirrorlist
+          pacman -Sy --noconfirm
+          mapfile -t foreign < <(pacman -Qmq)
+          if (( ${#foreign[@]} )); then pacman -Rdd --noconfirm "${foreign[@]}"; fi
+          pacman -Suu --noconfirm git rustup qt6-base qt6-declarative shellcheck actionlint && rustup default 1.99.1 && rustup component add llvm-tools-preview
 
       # No later step talks to GitHub through git. Persisted, the job's token
       # would stay in a file under RUNNER_TEMP, included from .git/config, where
@@ -69,6 +83,16 @@ jobs:
       - name: Trust the checked-out workspace
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
+      # Cargo does not notice that Qt changed, and the cache holds what the
+      # dependencies' build scripts compiled against one Qt's headers,
+      # cxx-qt-lib's C++ among it. The key carries the installed Qt, and
+      # rust-cache restores only entries whose key begins with it, so a run on
+      # a Qt the mirror has just moved to starts cold rather than linking a
+      # build made for the last one.
+      - name: Read the installed Qt
+        id: qt
+        run: echo "version=$(pacman -Q qt6-base qt6-declarative | tr ' ' '-' | paste -sd _)" >> "$GITHUB_OUTPUT"
+
       # Every run restores main's cache, and only a push to main saves one. An
       # entry is about 1.8 GB, a pull request's could serve only that pull
       # request's own later runs, and once the repository's caches pass 10 GB,
@@ -76,6 +100,7 @@ jobs:
       - name: Cache Rust build artifacts
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          key: ${{ steps.qt.outputs.version }}
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Read cargo-llvm-cov version
