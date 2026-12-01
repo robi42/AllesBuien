@@ -19,5 +19,9 @@
 [advisories]
 db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "warn"
+# cargo-deny-action 2.1.3 narrowed this default to "workspace", which skips an
+# unmaintained crate a dependency pulls in. The package ships every crate it
+# links, so all of them count.
+unmaintained = "all"
 # Every entry needs a comment naming why, and a plan to remove it.
 ignore = []
