@@ -9,7 +9,7 @@ renames that section after itself and its date.
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-11-28
+## [0.3.0] - 2026-12-01
 
 ### Added
 
