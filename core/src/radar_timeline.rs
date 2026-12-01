@@ -83,7 +83,7 @@ pub const CIVIL_OFFSET_HOURS: RangeInclusive<i32> = -14..=14;
 pub fn instant(naive_utc: &str) -> Option<Timestamp> {
     let civil: DateTime = naive_utc.trim().parse().ok()?;
     civil
-        .to_zoned(TimeZone::UTC)
+        .to_zoned_datetime(TimeZone::UTC)
         .ok()
         .map(|zoned| zoned.timestamp())
 }

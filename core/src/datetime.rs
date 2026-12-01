@@ -12,7 +12,7 @@
 //! Every entry point is total: unparsable input degrades to a passthrough of the
 //! original text rather than panicking or yielding an empty label.
 
-use jiff::{Unit, Zoned, civil::DateTime, fmt::strtime, tz::TimeZone};
+use jiff::{Unit, ZonedDateTime, civil::DateTime, fmt::strtime, tz::TimeZone};
 
 /// Timezone every Buienradar wall-clock value is expressed in.
 pub const SOURCE_TIMEZONE: &str = "Europe/Amsterdam";
@@ -70,7 +70,7 @@ impl LocalTimestamp {
 /// CEST offset is applied.
 #[must_use]
 pub fn clock_shift_minutes() -> i32 {
-    let now = Zoned::now().with_time_zone(source_timezone());
+    let now = ZonedDateTime::now().with_time_zone(source_timezone());
     shift_between(&now.datetime(), &TimeZone::system())
 }
 
@@ -119,14 +119,14 @@ fn source_timezone() -> TimeZone {
     TimeZone::get(SOURCE_TIMEZONE).unwrap_or(TimeZone::UTC)
 }
 
-fn zoned_in(naive: &str, target: &TimeZone) -> Option<Zoned> {
+fn zoned_in(naive: &str, target: &TimeZone) -> Option<ZonedDateTime> {
     let civil: DateTime = naive.trim().parse().ok()?;
-    let zoned = civil.to_zoned(source_timezone()).ok()?;
+    let zoned = civil.to_zoned_datetime(source_timezone()).ok()?;
     Some(zoned.with_time_zone(target.clone()))
 }
 
 fn shift_between(dutch: &DateTime, target: &TimeZone) -> i32 {
-    let Ok(zoned) = dutch.to_zoned(source_timezone()) else {
+    let Ok(zoned) = dutch.to_zoned_datetime(source_timezone()) else {
         return 0;
     };
     let projected = zoned.with_time_zone(target.clone()).datetime();
@@ -137,7 +137,7 @@ fn shift_between(dutch: &DateTime, target: &TimeZone) -> i32 {
         .unwrap_or(0)
 }
 
-fn label(zoned: &Zoned, format: &str) -> String {
+fn label(zoned: &ZonedDateTime, format: &str) -> String {
     strtime::format(format, zoned).unwrap_or_default()
 }
 
