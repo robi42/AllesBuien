@@ -1,6 +1,6 @@
 //! The scaffolding this crate's unit tests share: a polling executor, a fixed
-//! environment, `weather.json` writers, fixed instants and errors, and a radar
-//! fake.
+//! environment, `weather.json` writers, fixed instants and errors, a PNG built
+//! from its parts, and a radar fake.
 //!
 //! `allesbuien-core` is pure Rust with no async runtime of its own: reqwest
 //! brings one for the application, and taking tokio as a dev-dependency to drive
@@ -8,7 +8,9 @@
 //! here needs. Every future these tests await is hand-written against a fake and
 //! completes synchronously, so polling it to completion is the whole
 //! requirement — and one home for that loop is why the transport's tests did not
-//! arrive carrying a second copy of it.
+//! arrive carrying a second copy of it. The one question that does need a
+//! reactor, where a real client follows a redirect, is asked in
+//! `tests/redirects.rs`, and tokio is a dev-dependency for that file alone.
 
 use std::{
     future::Future,
@@ -73,6 +75,28 @@ pub(crate) fn sample_instant() -> Timestamp {
 /// A genuine `serde_json` decode failure, for error variants that carry one.
 pub(crate) fn json_decode_error() -> serde_json::Error {
     serde_json::from_str::<u8>("not json").expect_err("fixture must be malformed")
+}
+
+/// A PNG `width` by `height` pixels that holds `chunks` between its header and
+/// its end. Its checksums are zero: this crate reads none, and decodes nothing.
+pub(crate) fn png(width: u32, height: u32, chunks: &[(&[u8; 4], &[u8])]) -> Vec<u8> {
+    let header = [
+        &width.to_be_bytes()[..],
+        &height.to_be_bytes(),
+        b"\x08\x06\0\0\0",
+    ]
+    .concat();
+    let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+    let mut append = |kind: &[u8; 4], data: &[u8]| {
+        let length = u32::try_from(data.len()).expect("a chunk's length");
+        bytes.extend([&length.to_be_bytes()[..], kind, data, b"\0\0\0\0"].concat());
+    };
+    append(b"IHDR", &header);
+    for (kind, data) in chunks {
+        append(kind, data);
+    }
+    append(b"IEND", b"");
+    bytes
 }
 
 /// A radar endpoint that answers every request from memory and counts downloads.

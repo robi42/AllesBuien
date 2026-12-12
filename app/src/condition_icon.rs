@@ -8,9 +8,12 @@
 //! crisply on a scaled display and is published under UPPERCASE stems; the
 //! lowercase stem answers 404 there, while the 30x30 set is lowercase only.
 //!
-//! QML never reads the CDN URL: [`cdn_url`] is what [`crate::icon_cache`]
-//! downloads, and [`display_url`] is the `image://condition/<CODE>` address the
-//! provider answers from disk, so a second launch paints without the network.
+//! QML never reads the CDN URL, nor the one the feed published: [`cdn_url`] is
+//! what [`crate::icon_cache`] downloads, and [`display_url`] is the
+//! `image://condition/<CODE>` address the provider answers from disk, so a
+//! second launch paints without the network. Nothing else may become an icon's
+//! address, because Qt loads whatever address an `Image` is given, a local
+//! service's or a file's included, past every limit this app sets.
 
 /// Root of Buienradar's published weather icon set.
 const ICON_BASE: &str = "https://cdn.buienradar.nl/resources/images/icons/weather";
@@ -29,14 +32,11 @@ pub(crate) fn cdn_url(key: &str) -> String {
 
 /// Builds the cached-provider URL QML binds to for a Buienradar condition code.
 ///
-/// Falls back to `published` whenever [`cache_key`] refuses the code, so a code
-/// the cache cannot key on still renders the URL the feed itself carried.
+/// Empty whenever [`cache_key`] refuses the code, which leaves the slot empty as
+/// a failed download does.
 #[must_use]
-pub fn display_url(code: &str, published: &str) -> String {
-    cache_key(code).map_or_else(
-        || published.trim().to_owned(),
-        |key| format!("{PROVIDER_SCHEME}/{key}"),
-    )
+pub fn display_url(code: &str) -> String {
+    cache_key(code).map_or_else(String::new, |key| format!("{PROVIDER_SCHEME}/{key}"))
 }
 
 /// The cache key an `image://condition/<KEY>` URL addresses, or [`None`] for
@@ -91,20 +91,17 @@ mod tests {
     #[test]
     fn a_usable_code_is_displayed_through_the_cached_provider() {
         // Given / When / Then
-        assert_eq!(display_url("q", ""), "image://condition/Q");
-        assert_eq!(display_url("qq", ""), "image://condition/QQ");
-        assert_eq!(display_url(" F ", ""), "image://condition/F");
+        assert_eq!(display_url("q"), "image://condition/Q");
+        assert_eq!(display_url("qq"), "image://condition/QQ");
+        assert_eq!(display_url(" F "), "image://condition/F");
     }
 
     #[test]
-    fn an_uncacheable_code_still_displays_the_published_url() {
-        // Given
-        let published = "https://cdn.buienradar.nl/resources/images/icons/weather/30x30/f.png";
-
-        // When / Then
-        assert_eq!(display_url("", published), published);
-        assert_eq!(display_url("a.png", published), published);
-        assert_eq!(display_url("4", " "), "");
+    fn an_uncacheable_code_displays_nothing() {
+        // Given / When / Then
+        for code in ["", " ", "4", "a.png", "http://127.0.0.1/a.png"] {
+            assert_eq!(display_url(code), "", "{code}");
+        }
     }
 
     #[test]
@@ -119,7 +116,7 @@ mod tests {
     #[test]
     fn only_a_provider_url_names_a_cache_key() {
         // Given / When / Then
-        assert_eq!(provider_key(&display_url("qq", "")), Some("QQ"));
+        assert_eq!(provider_key(&display_url("qq")), Some("QQ"));
         assert_eq!(
             provider_key("https://cdn.buienradar.nl/x/30x30/f.png"),
             None

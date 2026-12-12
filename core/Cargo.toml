@@ -21,3 +21,4 @@ jiff = { version = "1.0.2", features = ["tzdb-bundle-always"] }
 http = "1"
 http-body = "1"
 tempfile = "3"
+tokio = { version = "1", features = ["net", "rt", "time"] }

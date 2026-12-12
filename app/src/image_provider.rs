@@ -82,12 +82,13 @@ pub(crate) fn has_icon(key: &str) -> bool {
 ///
 /// A provider URL is withheld as `""` until the store can answer it, so the
 /// later re-publish is a change QML reacts to instead of a same-string setter
-/// that emits nothing. Any other URL, a CDN fallback or empty, passes through.
+/// that emits nothing. Any other URL is withheld for good, because QML would
+/// load it itself.
 #[must_use]
 pub(crate) fn published_url(url: &str) -> String {
     match crate::condition_icon::provider_key(url) {
-        Some(key) if !has_icon(key) => String::new(),
-        _ => url.to_owned(),
+        Some(key) if has_icon(key) => url.to_owned(),
+        _ => String::new(),
     }
 }
 
@@ -269,11 +270,20 @@ mod tests {
         // Then
         assert_eq!(withheld, "");
         assert_eq!(published_url(url), url);
-        assert_eq!(
-            published_url("https://cdn.buienradar.nl/x/30x30/f.png"),
-            "https://cdn.buienradar.nl/x/30x30/f.png"
-        );
-        assert_eq!(published_url(""), "");
+    }
+
+    #[test]
+    fn an_address_the_provider_does_not_serve_is_never_published() {
+        // Given / When / Then: QML would load any of these itself, the vendor's
+        // own CDN included.
+        for url in [
+            "https://cdn.buienradar.nl/x/30x30/f.png",
+            "http://127.0.0.1/f.png",
+            "file:///etc/hostname",
+            "",
+        ] {
+            assert_eq!(published_url(url), "", "{url}");
+        }
     }
 
     #[test]

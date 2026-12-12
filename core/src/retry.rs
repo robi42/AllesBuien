@@ -39,23 +39,28 @@ pub const RETRY_AFTER_FAILURE: Duration = Duration::from_secs(30);
 /// Whether `error` is worth another attempt.
 ///
 /// Transport faults and 5xx replies are treated as transient. A 4xx means the
-/// request itself is wrong, and malformed metadata, an unusable run timestamp,
-/// or a cache failure all reproduce identically on a retry, so those surface
-/// immediately instead of stalling the viewer behind pointless waits.
+/// request itself is wrong, and malformed metadata, a frame address outside
+/// Buienradar, an unusable run timestamp, or a cache failure all reproduce
+/// identically on a retry, so those surface immediately instead of stalling the
+/// viewer behind pointless waits.
 ///
 /// An answer past its size limit usually reproduces too, and is retried all
-/// the same: it is an ordinary failed request, refused by the reader rather
-/// than the network, and a retry is cheap. Frames already on disk are skipped,
+/// the same, as is a frame that is no picture of its kind: each is an ordinary
+/// failed request, refused by the reader rather than the network, and a retry
+/// is cheap. Frames already on disk are skipped,
 /// so a further attempt asks only for the metadata and the frames still
 /// missing, and an oversize the server declares is refused on its headers.
 #[must_use]
 pub fn is_retryable(error: &RadarError) -> bool {
     match error {
-        RadarError::Request(_) | RadarError::BodyTooLarge { .. } => true,
+        RadarError::Request(_)
+        | RadarError::BodyTooLarge { .. }
+        | RadarError::InvalidFrame { .. } => true,
         RadarError::HttpStatus { status } => *status >= 500,
-        RadarError::Metadata(_) | RadarError::InvalidRunTimestamp { .. } | RadarError::Cache(_) => {
-            false
-        }
+        RadarError::Metadata(_)
+        | RadarError::ForeignAddress { .. }
+        | RadarError::InvalidRunTimestamp { .. }
+        | RadarError::Cache(_) => false,
     }
 }
 
@@ -123,11 +128,14 @@ mod tests {
 
     #[test]
     fn retries_an_oversized_radar_answer_as_an_ordinary_failed_request() {
-        // Given: a frame refused one byte past its limit.
-        let error = RadarError::BodyTooLarge { limit: 2_097_152 };
+        // Given: a frame refused one byte past its limit, and one refused for
+        // the picture in it.
+        let body = RadarError::BodyTooLarge { limit: 2_097_152 };
+        let picture = RadarError::InvalidFrame { max_side: 2_048 };
 
         // When / Then
-        assert!(is_retryable(&error));
+        assert!(is_retryable(&body));
+        assert!(is_retryable(&picture));
     }
 
     #[test]
@@ -144,10 +152,14 @@ mod tests {
             timestamp: "not-a-timestamp".to_owned(),
         };
         let cache = RadarError::Cache(io::Error::other("disk full"));
+        let foreign = RadarError::ForeignAddress {
+            address: "http://127.0.0.1:8080/frame.png".to_owned(),
+        };
 
         // When / Then
         assert!(!is_retryable(&malformed));
         assert!(!is_retryable(&cache));
+        assert!(!is_retryable(&foreign));
     }
 
     #[test]

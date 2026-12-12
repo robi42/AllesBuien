@@ -76,7 +76,7 @@ impl ForecastRow {
             max_temperature: day.max_temperature_max,
             rain_chance: i32::from(day.rain_chance),
             condition: describe(&day.condition_code, &day.condition),
-            icon_url: condition_icon::display_url(&day.condition_code, &day.icon_url),
+            icon_url: condition_icon::display_url(&day.condition_code),
         }
     }
 }
@@ -157,11 +157,11 @@ mod tests {
     }
 
     #[test]
-    fn a_row_without_a_code_keeps_the_published_icon_and_dutch_wording() {
+    fn a_row_without_a_code_keeps_the_dutch_wording_and_shows_no_icon() {
         // Given
         let day = ForecastDay {
             condition_code: String::new(),
-            icon_url: String::from("https://cdn.buienradar.nl/x/30x30/f.png"),
+            icon_url: String::from("http://127.0.0.1/a-vendor-chose-this.png"),
             ..wednesday()
         };
 
@@ -169,7 +169,7 @@ mod tests {
         let row = ForecastRow::from_day(&day);
 
         // Then
-        assert_eq!(row.icon_url, "https://cdn.buienradar.nl/x/30x30/f.png");
+        assert_eq!(row.icon_url, "");
         assert_eq!(row.condition, "Zwaar bewolkt en regen");
     }
 }

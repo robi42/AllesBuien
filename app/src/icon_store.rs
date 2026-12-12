@@ -6,13 +6,16 @@
 
 use std::path::{Path, PathBuf};
 
-/// PNG signature every stored body must start with to count as complete.
-const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
+use allesbuien_core::bounded_png::bounded_png;
 
 /// Ceiling for one icon body, applied as it downloads and again to every
 /// stored file. The 43 icons the CDN served on 24 November 2026 measured 886
 /// to 2 818 B, so this is about ninety times the largest.
 pub(crate) const MAX_ICON_BYTES: usize = 256 * 1024;
+
+/// The longest side an icon may have, in pixels. The set the app asks for is
+/// 96×96, so this is more than five times that, and decodes to at most 2 MiB.
+const MAX_ICON_SIDE: u32 = 512;
 
 /// Ceiling for the whole store, comfortably above the 22 documented codes and
 /// their night variants, so pruning only ever fires on a vendor expansion.
@@ -33,18 +36,23 @@ pub(crate) fn entry_path(directory: &Path, key: &str) -> PathBuf {
     directory.join(format!("{key}.png"))
 }
 
-/// Reads a stored entry, treating a truncated or non-PNG file as a miss so the
-/// caller re-downloads it instead of publishing bytes Qt cannot decode.
+/// Reads a stored entry, treating one that is not [`usable`] as a miss, so the
+/// caller re-downloads it: a truncated or damaged file, or a picture an older
+/// version stored before it was checked.
 #[must_use]
 pub(crate) fn read(path: &Path) -> Option<Vec<u8>> {
-    std::fs::read(path)
-        .ok()
-        .filter(|bytes| is_complete_png(bytes))
+    std::fs::read(path).ok().and_then(|bytes| usable(&bytes))
 }
 
+/// The picture in an icon body, or [`None`] for a body past
+/// [`MAX_ICON_BYTES`], one that is no whole PNG, or a picture past
+/// [`MAX_ICON_SIDE`].
 #[must_use]
-pub(crate) fn is_complete_png(bytes: &[u8]) -> bool {
-    bytes.starts_with(PNG_MAGIC) && bytes.len() <= MAX_ICON_BYTES
+pub(crate) fn usable(body: &[u8]) -> Option<Vec<u8>> {
+    if body.len() > MAX_ICON_BYTES {
+        return None;
+    }
+    bounded_png(body, MAX_ICON_SIDE)
 }
 
 /// Writes through a temporary file so an interrupted run cannot leave a
@@ -82,9 +90,11 @@ mod tests {
 
     use tempfile::tempdir;
 
-    use super::{MAX_CACHED_ICONS, MAX_ICON_BYTES, PNG_MAGIC, cache_directory, entry_path, read};
+    use allesbuien_testkit::fixtures::ONE_PIXEL_PNG as PNG;
 
-    const PNG: &[u8] = b"\x89PNG\r\n\x1a\nbody";
+    use super::{
+        MAX_CACHED_ICONS, MAX_ICON_BYTES, MAX_ICON_SIDE, cache_directory, entry_path, read, usable,
+    };
 
     #[test]
     fn the_xdg_root_wins_over_the_home_fallback() {
@@ -120,13 +130,36 @@ mod tests {
 
     #[test]
     fn an_oversized_body_is_never_accepted() {
-        // Given
-        let mut oversized = PNG_MAGIC.to_vec();
-        oversized.resize(MAX_ICON_BYTES + 1, 0);
+        // Given: one icon followed by as much nothing as fits, and a byte more.
+        let padded = |length| {
+            let mut body = PNG.to_vec();
+            body.resize(length, 0);
+            body
+        };
 
         // When / Then
-        assert!(!super::is_complete_png(&oversized));
-        assert!(super::is_complete_png(PNG));
+        assert_eq!(usable(&padded(MAX_ICON_BYTES)).as_deref(), Some(PNG));
+        assert_eq!(usable(&padded(MAX_ICON_BYTES + 1)), None);
+    }
+
+    #[test]
+    fn an_oversized_picture_is_never_accepted_from_the_network_or_the_disk() {
+        // Given: an icon whose header names `width` pixels, at bytes 16 to 19.
+        let directory = tempdir().expect("temp store");
+        let path = entry_path(directory.path(), "Q");
+        let wide = |width: u32| {
+            let mut body = PNG.to_vec();
+            body[16..20].copy_from_slice(&width.to_be_bytes());
+            body
+        };
+
+        // When
+        std::fs::write(&path, wide(MAX_ICON_SIDE + 1)).expect("an entry from an older version");
+
+        // Then
+        assert!(usable(&wide(MAX_ICON_SIDE)).is_some());
+        assert_eq!(usable(&wide(MAX_ICON_SIDE + 1)), None);
+        assert_eq!(read(&path), None);
     }
 
     #[test]

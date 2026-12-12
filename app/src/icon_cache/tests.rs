@@ -1,6 +1,8 @@
 //! Regression coverage for persistent, fail-soft, bounded icon warming.
 
 use std::{
+    io::{ErrorKind, Read, Write},
+    net::TcpListener,
     sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -9,13 +11,13 @@ use std::{
 };
 
 use allesbuien_core::weather::{CurrentConditions, ForecastDay, WeatherData};
-use allesbuien_testkit::block_on;
+use allesbuien_testkit::{block_on, fixtures::ONE_PIXEL_PNG as PNG};
 use tempfile::{TempDir, tempdir};
 
-use super::{IconCache, IconFuture, IconSource, condition_codes, icon_body, missing_keys};
-use crate::icon_store::MAX_ICON_BYTES;
-
-const PNG: &[u8] = b"\x89PNG\r\n\x1a\nbody";
+use super::{
+    IconCache, IconFuture, IconSource, ReqwestIconSource, condition_codes, icon_body, missing_keys,
+};
+use crate::{icon_store::MAX_ICON_BYTES, services::AppRuntime};
 
 struct CountingSource {
     calls: AtomicUsize,
@@ -295,4 +297,36 @@ fn an_icon_body_past_its_limit_is_a_miss_and_a_small_one_is_served() {
     // Then
     assert_eq!(refused, None);
     assert_eq!(served.as_deref(), Some(PNG));
+}
+
+#[test]
+fn an_icon_redirected_away_from_buienradar_is_a_miss_nobody_else_hears_of() {
+    // Given: a CDN that forwards an icon to a service on this machine.
+    let cdn = TcpListener::bind("127.0.0.1:0").expect("bind a loopback CDN");
+    let service = TcpListener::bind("127.0.0.1:0").expect("bind a loopback service");
+    service.set_nonblocking(true).expect("a service to ask");
+    let address = |listener: &TcpListener| listener.local_addr().expect("a bound address");
+    let (icon_url, forward) = (format!("http://{}", address(&cdn)), address(&service));
+    let answering = std::thread::spawn(move || {
+        let (mut stream, _peer) = cdn.accept().expect("accept the request");
+        let _read = stream.read(&mut [0; 1024]).expect("read the request");
+        write!(
+            stream,
+            "HTTP/1.1 302 Found\r\nLocation: http://{forward}/\r\nContent-Length: 0\r\n\r\n"
+        )
+        .expect("answer the request");
+    });
+
+    // When
+    let source = ReqwestIconSource::new().expect("client should build");
+    let runtime = AppRuntime::new().expect("a runtime for the sockets");
+    let icon = runtime
+        .handle()
+        .block_on(async { source.get(&icon_url).await });
+
+    // Then
+    answering.join().expect("the CDN was asked and answered");
+    assert_eq!(icon, None);
+    let queued = service.accept().expect_err("the service was dialled");
+    assert_eq!(queued.kind(), ErrorKind::WouldBlock);
 }

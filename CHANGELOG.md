@@ -9,6 +9,37 @@ renames that section after itself and its date.
 
 ## [Unreleased]
 
+### Security
+
+- A request now goes only to Buienradar over HTTPS, its subdomains included, or to an address set
+  with one of the `ALLESBUIEN_*_URL` variables. The radar's metadata names the address of every
+  frame, and any answer can be a redirect, and 0.3.0 and earlier requested both unread, so a
+  hostile or tampered answer could have the app send requests to services on the same machine or
+  its local network. The Omarchy plugin marketplace's review of 0.3.0 found this for the radar's
+  frames. The same held for redirects of the feed and the condition icons, and for the rain
+  expectation's, which carry the location and were held to HTTPS but not to Buienradar.
+- A feed answer can no longer make the window itself request anything. A forecast icon whose
+  address named no condition code was handed to Qt as the feed published it, and Qt also loads
+  the images that markup in a text names, so a station name or a weather description could do
+  the same. Such an icon's slot now stays empty, and all text is drawn as plain text.
+- A rain expectation row whose time is not a clock time shows as `?` in the rain summary and in
+  notifications, where some desktops read markup, rather than as the text it carried.
+- The radar cache on disk holds at most three runs, any that failed part-way included. 0.3.0 and
+  earlier removed old runs only once a new one was complete, so while none completed, through one
+  frame that kept failing as much as through a hostile answer, every new run added its frames and
+  nothing was removed. Runs now go in the order they were written rather than by the date they
+  carry, so one dated far ahead no longer stays for good.
+- A radar frame or a condition icon has to be a whole PNG of at most 2048 or 512 pixels a side
+  before Qt decodes it, and only the parts that make up the picture are kept. A file well inside
+  its size limit could unpack to hundreds of megabytes of pixels or text. A frame that fails this
+  fails the refresh as a failed download does, and an icon's slot stays empty.
+- An error that quotes an answer is written to the log cut to 1 000 characters, with its control
+  characters replaced, rather than as it came.
+
+### Fixed
+
+- A rain notification no longer leaves a finished `notify-send` process listed until the app exits.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added

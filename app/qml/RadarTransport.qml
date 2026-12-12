@@ -286,6 +286,7 @@ Rectangle {
             Layout.minimumWidth: 84
 
             Label {
+                textFormat: Text.PlainText
                 text: radarTransport.radarController.currentFrameLabel
                 color: radarTransport.theme.text
                 font.pointSize: radarTransport.theme.fontLead
@@ -303,6 +304,7 @@ Rectangle {
             // because that is the one worth noticing; accent would
             // read at 3.7:1 here, which is too low for 9pt.
             Label {
+                textFormat: Text.PlainText
                 text: radarTransport.radarController.currentFrameObserved ? "OBSERVED" : "FORECAST"
                 visible: radarTransport.radarController.frameCount > 0
                 color: radarTransport.theme.text

@@ -33,6 +33,10 @@ Nothing is piped into a shell, and GitHub is never asked which release is the la
 
 ## What the app accepts from Buienradar
 
+An answer can name an address: the radar's metadata names each frame's, and any answer can be a redirect. The app sends a request, and follows a redirect, only to `buienradar.nl` or a subdomain of it, over HTTPS on the standard port, or to the scheme, host, and port of an address set with `ALLESBUIEN_FEED_URL`, `ALLESBUIEN_RAINTEXT_URL`, or `ALLESBUIEN_RADAR_URL`, for the requests that variable configures. Anything else fails the request before it is sent. The host's name is checked, not the address it resolves to: a name under `buienradar.nl` that resolved to a private address would reach a server without Buienradar's certificate, and TLS would fail before a request is sent.
+
+The window requests nothing of its own. Condition icons and radar frames reach it only from the app's memory, never from an address an answer names, and all text is drawn as plain text, because Qt would otherwise load the images that markup in a station name or a weather description names.
+
 Every answer the app reads from Buienradar is read under a limit for its kind, sized from measured answers with ample room, and refused once it passes that limit: before its body is read when its `Content-Length` declares more, and otherwise at the chunk that would take it past the limit.
 
 | Answer | Measured on 24 November 2026 | Limit |
@@ -43,9 +47,13 @@ Every answer the app reads from Buienradar is read under a limit for its kind, s
 | A radar frame | 19 958 to 34 979 B | 2 MiB |
 | A condition icon | 886 to 2 818 B | 256 KiB |
 
-A radar run accepts at most 32 frames: metadata that lists more is cut to its first 32 in the order it lists them, before any frame is requested, so one run accepts at most 64 MiB of frames. A refused feed, rain expectation, or radar answer fails its request as any failed request does: it is retried, the data already on screen stays, and the status line says Buienradar sent unexpected data. A refused icon is a miss: nothing retries it or mentions it, and its slot stays empty until the next weather refresh asks for it again.
+A radar run accepts at most 32 frames: metadata that lists more is cut to its first 32 in the order it lists them, before any frame is requested, so one run accepts at most 64 MiB of frames. The cache on disk keeps at most three runs, any that failed part-way included, so at most 192 MiB. A refused feed, rain expectation, or radar answer fails its request as any failed request does: it is retried, the data already on screen stays, and the status line says Buienradar sent unexpected data. A refused icon is a miss: nothing retries it or mentions it, and its slot stays empty until the next weather refresh asks for it again.
 
-These limits bound what the app accepts and keeps from one answer and one run, not its network traffic: a refused answer has already delivered the chunk that passed the limit, and a retry asks again. They set no total for memory or for the radar cache on disk. Images are decoded by Qt, whose image reader applies its own allocation limit.
+A radar frame or a condition icon also has to be a whole PNG with no side longer than its kind ever needs: 2048 pixels for a frame, where Buienradar's are 1058×915, and 512 for an icon, where they are 96×96. The app reads that from the file's own list of parts without unpacking any, and keeps only the parts that make up the picture, because a small file can also carry text or a colour profile that unpacks to hundreds of megabytes. A frame that fails this is refused as one past its size limit is, and an icon is a miss. Qt decodes what passes, and its image reader applies an allocation limit of its own.
+
+These limits bound what the app accepts and keeps, not its network traffic: a refused answer has already delivered the chunk that passed the limit, and a retry asks again. They set no total for memory. They do not bound how long Qt takes to decode a picture either: pixel data padded past the picture's end takes no extra memory, but a frame of nearly 2 MiB made of it takes over a second, and the window waits for it each time playback reaches that frame.
+
+An error that quotes an answer is written to the log cut to 1 000 characters, with its control characters replaced.
 
 ## Scope
 

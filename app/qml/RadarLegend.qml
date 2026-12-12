@@ -58,6 +58,7 @@ Rectangle {
         spacing: radarLegend.theme.spaceXs
 
         Label {
+            textFormat: Text.PlainText
             text: radarLegend.radarController.legendUnit
             font.pointSize: radarLegend.theme.fontCaption
             font.bold: true
@@ -119,6 +120,7 @@ Rectangle {
 
                     Label {
                         id: rangeCaption
+                        textFormat: Text.PlainText
                         text: radarLegend.radarController.legendBuckets[bucket.index]
                         font.pointSize: radarLegend.legendRangeSize
                         font.features: ({ tnum: 1 })

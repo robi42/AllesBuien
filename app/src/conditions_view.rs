@@ -60,7 +60,7 @@ impl ConditionsView {
                 &current.condition_code,
                 current.condition.as_deref().unwrap_or_default(),
             ),
-            icon_url: condition_icon::display_url(&current.condition_code, ""),
+            icon_url: condition_icon::display_url(&current.condition_code),
             observed_label: current.observed_at.time_label.trim().to_owned(),
             status: String::new(),
         }

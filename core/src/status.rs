@@ -63,6 +63,16 @@ fn compose(subject: &str, hint: &str, stale: bool) -> String {
     }
 }
 
+/// A redirect refused, for where it leads or for how many there were, came over
+/// a working connection, so it is the answer that was wrong.
+fn request_hint(error: &reqwest::Error) -> &'static str {
+    if error.is_redirect() {
+        DATA_HINT
+    } else {
+        CONNECTION_HINT
+    }
+}
+
 /// Wording for a failed radar refresh.
 ///
 /// `stale` says whether a previous run is still being shown, which changes the
@@ -71,10 +81,12 @@ fn compose(subject: &str, hint: &str, stale: bool) -> String {
 #[must_use]
 pub fn radar_message(error: &RadarError, stale: bool) -> String {
     let hint = match error {
-        RadarError::Request(_) => CONNECTION_HINT,
+        RadarError::Request(error) => request_hint(error),
         RadarError::HttpStatus { .. } => SERVICE_HINT,
         RadarError::Metadata(_)
         | RadarError::InvalidRunTimestamp { .. }
+        | RadarError::ForeignAddress { .. }
+        | RadarError::InvalidFrame { .. }
         | RadarError::BodyTooLarge { .. } => DATA_HINT,
         RadarError::Cache(_) => "could not write the radar cache",
     };
@@ -85,9 +97,10 @@ pub fn radar_message(error: &RadarError, stale: bool) -> String {
 #[must_use]
 pub fn weather_message(error: &WeatherError, stale: bool) -> String {
     let hint = match error {
-        WeatherError::ClientBuild(_)
-        | WeatherError::FeedRequest(_)
-        | WeatherError::RaintextRequest(_) => CONNECTION_HINT,
+        WeatherError::ClientBuild(_) => CONNECTION_HINT,
+        WeatherError::FeedRequest(error) | WeatherError::RaintextRequest(error) => {
+            request_hint(error)
+        }
         WeatherError::FeedDecode(_) | WeatherError::BodyTooLarge { .. } => DATA_HINT,
     };
     compose("Weather", hint, stale)
@@ -110,6 +123,8 @@ mod tests {
                 "/home/someone/.local/state/allesbuien denied",
             )),
             RadarError::BodyTooLarge { limit: 2_097_152 },
+            RadarError::InvalidFrame { max_side: 2_048 },
+            foreign_address(),
         ]
     }
 
@@ -184,6 +199,7 @@ mod tests {
         // Given / When: an answer refused past its limit arrived over a working
         // connection, so the connection is the one thing not to blame.
         let radar = radar_message(&RadarError::BodyTooLarge { limit: 2_097_152 }, false);
+        let picture = radar_message(&RadarError::InvalidFrame { max_side: 2_048 }, false);
         let weather = weather_message(
             &WeatherError::BodyTooLarge {
                 response: "weather feed",
@@ -193,9 +209,18 @@ mod tests {
         );
 
         // Then
-        for message in [radar, weather] {
+        for message in [radar, picture, weather] {
             assert!(message.contains("unexpected data"), "{message}");
         }
+    }
+
+    #[test]
+    fn blames_the_data_not_the_connection_for_a_frame_address_elsewhere() {
+        // Given / When
+        let message = radar_message(&foreign_address(), false);
+
+        // Then
+        assert!(message.contains("unexpected data"), "{message}");
     }
 
     #[test]
@@ -221,6 +246,12 @@ mod tests {
         // Then
         assert!(radar.starts_with("Radar"), "{radar}");
         assert!(weather.starts_with("Weather"), "{weather}");
+    }
+
+    fn foreign_address() -> RadarError {
+        RadarError::ForeignAddress {
+            address: "http://127.0.0.1:8080/frame.png".to_owned(),
+        }
     }
 
     /// A reqwest error carrying the endpoint it failed on, as a live one does.

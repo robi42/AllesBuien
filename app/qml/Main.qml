@@ -160,6 +160,7 @@ ApplicationWindow {
                         Label {
                             id: attribution
                             objectName: "attribution"
+                            textFormat: Text.PlainText
 
                             readonly property string link: "https://www.buienradar.nl"
 

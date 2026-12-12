@@ -8,7 +8,7 @@
 //! about to rain" summary the notifier and header consume, and [`RainPoint`],
 //! the complete ordered series a graph can plot.
 
-use crate::datetime::shift_clock_label;
+use crate::datetime::{minutes_of_day, shift_clock_label};
 
 /// Cadence between consecutive raintext rows.
 pub(crate) const RAIN_STEP_MINUTES: u32 = 5;
@@ -126,9 +126,11 @@ fn summarise(points: Vec<RainPoint>) -> RainSeries {
     }
 }
 
-/// A sample's clock label, or `?` for a row that carried none.
+/// A sample's clock label, or `?` for a row that carried none or carried
+/// anything else: the summary also goes to the desktop's notifications, and some
+/// desktops read markup there.
 fn time_label_or_unknown(label: &str) -> &str {
-    if label.is_empty() { "?" } else { label }
+    minutes_of_day(label).map_or("?", |_| label)
 }
 
 #[cfg(test)]
@@ -179,6 +181,22 @@ mod tests {
             .collect();
         assert_eq!(offsets, [0, 5, 10, 15]);
         assert_eq!(RAIN_STEP_MINUTES, 5);
+    }
+
+    #[test]
+    fn a_label_that_is_no_clock_time_never_reaches_the_summary() {
+        // Given
+        let raw = "000|12:00\n080|<img src='http://127.0.0.1/'>\n";
+
+        // When
+        let series = parse_series(raw, 0);
+
+        // Then
+        assert_eq!(series.line, "starts around ?, max 0.12 mm/h at ?");
+        assert_eq!(
+            series.rain_soon.expect("expected rain_soon").time_label,
+            "?"
+        );
     }
 
     #[test]

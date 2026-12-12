@@ -18,6 +18,7 @@ use thiserror::Error;
 use crate::{
     bounded_body::{BodyError, read_bounded},
     datetime::{LocalTimestamp, clock_shift_minutes},
+    destination::Destinations,
     rain::parse_series,
     weather_feed::parse_feed,
 };
@@ -54,13 +55,12 @@ pub trait FeedApi: Send + Sync {
 /// HTTPS. reqwest checks that switch on the first request and on every redirect
 /// target, and the shipped address answers with a redirect, so the forward can
 /// never take the coordinates below HTTPS: a forward to plain HTTP fails the
-/// request instead. reqwest's default redirect policy, ten hops at most, is kept
-/// on both clients, and it is what follows that forward.
+/// request instead. Nor can it take them to anybody but Buienradar: each client
+/// follows a redirect, ten hops at most, only where [`Destinations`] lets it.
 ///
 /// The floor follows the rain address alone. Only a plain-HTTP override of that
 /// address, which is how a local stub is reached, lifts it; the feed's address
-/// has no say, because the feed, like the radar and the icons, sends no location
-/// and keeps the client it always had.
+/// has no say, because the feed, like the radar and the icons, sends no location.
 #[derive(Debug, Clone)]
 pub struct ReqwestFeedApi {
     feed_client: reqwest::Client,
@@ -78,11 +78,11 @@ impl ReqwestFeedApi {
         feed_url: impl Into<String>,
         raintext_url: impl Into<String>,
     ) -> Result<Self, WeatherError> {
-        let raintext_url = raintext_url.into();
+        let (feed_url, raintext_url) = (feed_url.into(), raintext_url.into());
         Ok(Self {
-            feed_client: client(false)?,
-            rain_client: client(is_https(&raintext_url))?,
-            feed_url: feed_url.into(),
+            feed_client: client(&feed_url, false)?,
+            rain_client: client(&raintext_url, is_https(&raintext_url))?,
+            feed_url,
             raintext_url,
         })
     }
@@ -100,12 +100,15 @@ impl ReqwestFeedApi {
     }
 }
 
-/// One HTTP client as both requests want it, refusing every plain-HTTP address,
-/// redirect targets included, when `https_only` is set.
-fn client(https_only: bool) -> Result<reqwest::Client, WeatherError> {
+/// One HTTP client as both requests want it, for requests to `address`: it
+/// follows a redirect only to Buienradar or to that address's own host, and
+/// refuses every plain-HTTP address, redirect targets included, when
+/// `https_only` is set.
+fn client(address: &str, https_only: bool) -> Result<reqwest::Client, WeatherError> {
     reqwest::Client::builder()
         .timeout(REQUEST_TIMEOUT)
         .user_agent(crate::config::USER_AGENT)
+        .redirect(Destinations::configured(address).redirect_policy())
         .https_only(https_only)
         .build()
         .map_err(WeatherError::ClientBuild)

@@ -1,4 +1,5 @@
-//! Regression coverage for persistent, fail-fast, bounded frame materialisation.
+//! Regression coverage for persistent, fail-fast frame materialisation. What the
+//! cache then keeps on disk is [`super::retention_tests`]'.
 
 use std::{
     future::Future,
@@ -13,8 +14,6 @@ use std::{
 
 use tempfile::tempdir;
 
-use super::{MAX_CACHED_RUNS, prune_runs};
-
 use crate::{
     radar::{GenerationId, RadarApi, RadarClient, RadarError, RadarFuture},
     test_support::{StaticRadarApi, block_on},
@@ -24,12 +23,6 @@ const ONE_FRAME_METADATA: &[u8] = br#"{
     "timestamp":"2026-08-29T21:15:00",
     "times":[
         {"timestamp":"2026-08-29T21:15:00","url":"fake://frame-0"}
-    ]
-}"#;
-const OLDEST_RUN_METADATA: &[u8] = br#"{
-    "timestamp":"2020-01-01T00:00:00",
-    "times":[
-        {"timestamp":"2020-01-01T00:00:00","url":"fake://frame-0"}
     ]
 }"#;
 const OUT_OF_ORDER_METADATA: &[u8] = br#"{
@@ -195,45 +188,4 @@ fn refresh_replaces_an_interrupted_temporary_frame_atomically() {
         b"png"
     );
     assert!(!pending.exists(), "temporary frame should be renamed");
-}
-
-#[test]
-fn refresh_never_prunes_the_run_it_just_materialised() {
-    // Given
-    let state = tempdir().expect("temp state");
-    let runs = state.path().join("runs");
-    for run_id in ["202601010000", "202601020000", "202601030000"] {
-        std::fs::create_dir_all(runs.join(run_id)).expect("cached run");
-    }
-    let api = Arc::new(StaticRadarApi::serving(OLDEST_RUN_METADATA));
-    let client = RadarClient::new(api, state.path().to_path_buf());
-
-    // When
-    block_on(client.refresh(GenerationId(1))).expect("refresh succeeds");
-
-    // Then
-    assert!(
-        runs.join("202001010000/frame-0.png").exists(),
-        "the current run must be excluded from pruning candidates"
-    );
-}
-
-#[test]
-fn prune_removes_oldest_runs_when_eight_exist() {
-    // Given
-    let state = tempdir().expect("temp state");
-    let runs = state.path().join("runs");
-    std::fs::create_dir(&runs).expect("runs directory");
-    for index in 0..8 {
-        std::fs::create_dir(runs.join(format!("run-{index:02}"))).expect("run directory");
-    }
-
-    // When
-    prune_runs(state.path(), &runs.join("run-07")).expect("prune succeeds");
-
-    // Then
-    let remaining = std::fs::read_dir(runs).expect("read runs").count();
-    assert_eq!(remaining, MAX_CACHED_RUNS);
-    assert!(!state.path().join("runs/run-00").exists());
-    assert!(!state.path().join("runs/run-01").exists());
 }

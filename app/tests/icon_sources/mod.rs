@@ -6,8 +6,9 @@
 //!
 //! It lives under `app/tests` rather than in `allesbuien-testkit`,
 //! because `IconSource` belongs to the app crate and the testkit is Qt-free and
-//! app-free on purpose. The body is a real, decodable 1x1 PNG, so a delivered
-//! icon reaches `Image.Ready` and its skeleton can be watched going away.
+//! app-free on purpose. The body is the testkit's decodable 1x1 PNG, so a
+//! delivered icon reaches `Image.Ready` and its skeleton can be watched going
+//! away.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -15,19 +16,14 @@ use std::{
 };
 
 use allesbuien::icon_cache::{IconFuture, IconSource};
+use allesbuien_testkit::fixtures::ONE_PIXEL_PNG;
 use futures::{
     FutureExt,
     channel::oneshot::{self, Receiver, Sender},
     future::Shared,
 };
 
-/// A complete, transparent 1x1 RGBA PNG.
-const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\
-    \x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\
-    \x00\x00\x00\x0bIDAT\x78\x9c\x63\x60\x00\x02\x00\x00\x05\x00\x01\x7a\x5e\xab\x3f\
-    \x00\x00\x00\x00IEND\xae\x42\x60\x82";
-
-/// Serves [`PNG`] for every code, except as scripted per key.
+/// Serves [`ONE_PIXEL_PNG`] for every code, except as scripted per key.
 pub struct ScriptedIconSource {
     gated: BTreeSet<String>,
     gate: Shared<Receiver<()>>,
@@ -80,7 +76,7 @@ impl IconSource for ScriptedIconSource {
             if let Some(gate) = gate {
                 gate.await.ok()?;
             }
-            (!refused).then(|| PNG.to_vec())
+            (!refused).then(|| ONE_PIXEL_PNG.to_vec())
         })
     }
 }

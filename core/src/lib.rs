@@ -1,7 +1,9 @@
 pub mod bounded_body;
+pub mod bounded_png;
 pub mod condition;
 pub mod config;
 pub mod datetime;
+pub mod destination;
 pub mod error_chain;
 pub mod location;
 pub mod location_notice;

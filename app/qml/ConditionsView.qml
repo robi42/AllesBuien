@@ -219,6 +219,7 @@ ColumnLayout {
             spacing: 0
 
             Label {
+                textFormat: Text.PlainText
                 text: conditionsView.weatherController.locationName.toUpperCase()
                 font.pointSize: conditionsView.theme.fontBody
                 font.bold: true
@@ -232,6 +233,7 @@ ColumnLayout {
             Label {
                 id: locationSource
                 objectName: "locationSource"
+                textFormat: Text.PlainText
                 text: conditionsView.weatherController.locationSource.toUpperCase()
                 visible: locationSource.text.length > 0
                 font.pointSize: conditionsView.theme.fontCaption
@@ -268,6 +270,7 @@ ColumnLayout {
             Label {
                 id: stationLabel
                 objectName: "stationLabel"
+                textFormat: Text.PlainText
                 text: conditionsView.weatherController.stationName.toUpperCase()
                 visible: stationLabel.text.length > 0
                 font.pointSize: conditionsView.theme.fontCaption
@@ -283,6 +286,7 @@ ColumnLayout {
             Label {
                 id: observedLabel
                 objectName: "observedLabel"
+                textFormat: Text.PlainText
                 text: conditionsView.weatherController.observedLabel.length > 0
                     ? "@ " + conditionsView.weatherController.observedLabel.toUpperCase()
                     : ""
@@ -334,6 +338,7 @@ ColumnLayout {
             Label {
                 id: heroReading
                 objectName: "heroReading"
+                textFormat: Text.PlainText
                 text: conditionsView.weatherController.temperature
                 font.pointSize: conditionsView.theme.fontHero
                 font.bold: true
@@ -352,6 +357,8 @@ ColumnLayout {
             // because the longest of them ("Partly cloudy with light rain") has
             // no room left on that row without wrapping or eliding.
             Label {
+                objectName: "conditionLabel"
+                textFormat: Text.PlainText
                 text: conditionsView.weatherController.condition
                 font.pointSize: conditionsView.theme.fontBody
                 color: conditionsView.theme.text
@@ -408,6 +415,7 @@ ColumnLayout {
     Label {
         id: conditionsError
         objectName: "conditionsError"
+        textFormat: Text.PlainText
         text: conditionsView.weatherController.status
         visible: conditionsError.text.length > 0
         color: conditionsView.theme.error
