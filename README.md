@@ -162,7 +162,7 @@ Unattended, use this only when passwordless sudo is already authorised for the e
 
 ```bash
 bin/install
-sudo -n /usr/bin/pacman -U --noconfirm "$(pwd)/pkgbuild/allesbuien-0.3.0-1-x86_64.pkg.tar.zst"
+sudo -n /usr/bin/pacman -U --noconfirm "$(pwd)/pkgbuild/allesbuien-0.3.1-1-x86_64.pkg.tar.zst"
 ```
 
 Remove the package again with the matching non-interactive command:
