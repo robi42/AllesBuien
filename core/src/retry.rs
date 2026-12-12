@@ -45,14 +45,17 @@ pub const RETRY_AFTER_FAILURE: Duration = Duration::from_secs(30);
 /// viewer behind pointless waits.
 ///
 /// An answer past its size limit usually reproduces too, and is retried all
-/// the same: it is an ordinary failed request, refused by the reader rather
-/// than the network, and a retry is cheap. Frames already on disk are skipped,
+/// the same, as is a frame that is no picture of its kind: each is an ordinary
+/// failed request, refused by the reader rather than the network, and a retry
+/// is cheap. Frames already on disk are skipped,
 /// so a further attempt asks only for the metadata and the frames still
 /// missing, and an oversize the server declares is refused on its headers.
 #[must_use]
 pub fn is_retryable(error: &RadarError) -> bool {
     match error {
-        RadarError::Request(_) | RadarError::BodyTooLarge { .. } => true,
+        RadarError::Request(_)
+        | RadarError::BodyTooLarge { .. }
+        | RadarError::InvalidFrame { .. } => true,
         RadarError::HttpStatus { status } => *status >= 500,
         RadarError::Metadata(_)
         | RadarError::ForeignAddress { .. }
@@ -125,11 +128,14 @@ mod tests {
 
     #[test]
     fn retries_an_oversized_radar_answer_as_an_ordinary_failed_request() {
-        // Given: a frame refused one byte past its limit.
-        let error = RadarError::BodyTooLarge { limit: 2_097_152 };
+        // Given: a frame refused one byte past its limit, and one refused for
+        // the picture in it.
+        let body = RadarError::BodyTooLarge { limit: 2_097_152 };
+        let picture = RadarError::InvalidFrame { max_side: 2_048 };
 
         // When / Then
-        assert!(is_retryable(&error));
+        assert!(is_retryable(&body));
+        assert!(is_retryable(&picture));
     }
 
     #[test]

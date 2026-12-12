@@ -32,6 +32,7 @@
 //! through a fake instead.
 
 use std::process::Command;
+use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::location::LocationConfig;
@@ -59,15 +60,27 @@ pub struct NotifySend;
 
 impl Notifier for NotifySend {
     fn send(&self, title: &str, body: &str) -> Result<(), NotifyError> {
-        Command::new("notify-send")
-            .arg("-a")
-            .arg("allesbuien")
-            .arg(title)
-            .arg(body)
-            .spawn()
-            .map_err(NotifyError::Spawn)?;
-        Ok(())
+        start_and_reap("notify-send", &["-a", "allesbuien", title, body])
+            .map(drop)
+            .map_err(NotifyError::Spawn)
     }
+}
+
+/// Starts `program` and returns its process id without waiting for it to end.
+///
+/// A thread does the waiting: the weather refresh behind a notification must not
+/// hang on a desktop that is slow to take it, and a child nobody waits for stays
+/// in the process table until the app exits. If that thread cannot be started,
+/// the program still runs and only its entry stays.
+fn start_and_reap(program: &str, arguments: &[&str]) -> std::io::Result<u32> {
+    let mut child = Command::new(program).args(arguments).spawn()?;
+    let id = child.id();
+    drop(
+        thread::Builder::new()
+            .name("notify-send".to_owned())
+            .spawn(move || child.wait()),
+    );
+    Ok(id)
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -215,5 +228,7 @@ fn announcement(rain: &RainSoon, location_label: &str) -> (String, String) {
     (title, body)
 }
 
+#[cfg(test)]
+mod adapter_tests;
 #[cfg(test)]
 mod tests;

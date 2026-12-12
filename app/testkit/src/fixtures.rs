@@ -1,4 +1,5 @@
-//! The weather answers more than one GUI harness renders.
+//! The weather answers more than one GUI harness renders, and the picture the
+//! icon tests serve.
 //!
 //! A harness that only needs *a* populated window reaches for these instead of
 //! transcribing its own five-day response, so the forecast every harness sees is
@@ -9,6 +10,12 @@ use allesbuien_core::{
     rain::parse_series,
     weather::{CurrentConditions, ForecastDay, RainSoon, WeatherData},
 };
+
+/// A complete, transparent 1x1 RGBA PNG: one Qt can decode.
+pub const ONE_PIXEL_PNG: &[u8] = b"\x89PNG\r\n\x1a\n\
+    \x00\x00\x00\x0dIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\
+    \x00\x00\x00\x0bIDAT\x78\x9c\x63\x60\x00\x02\x00\x00\x05\x00\x01\x7a\x5e\xab\x3f\
+    \x00\x00\x00\x00IEND\xae\x42\x60\x82";
 
 /// Rain ten minutes out, peaking at 1.5 mm/h: inside every notification
 /// threshold the harnesses configure.

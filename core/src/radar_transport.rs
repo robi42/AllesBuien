@@ -12,13 +12,15 @@
 //! load-bearing rather than incidental, and where both may lead is
 //! [`crate::destination`]'s to say; the run that query is answered from
 //! is not reliably the current one, which is why asking is only half of getting;
-//! and the size of each answer, measured and bounded here, so one far larger
-//! than any the vendor has sent is refused rather than kept.
+//! and the size of each answer, and of the picture in a frame, measured and
+//! bounded here, so one far larger than any the vendor has sent is refused
+//! rather than kept.
 
 use jiff::Timestamp;
 
 use crate::{
     bounded_body::read_bounded,
+    bounded_png::bounded_png,
     destination::Destinations,
     radar::{RadarApi, RadarError, RadarFuture},
     radar_freshness::{RunFreshness, metadata_freshness},
@@ -41,6 +43,13 @@ const MAX_METADATA_BYTES: usize = 256 * 1024;
 /// edge comes to about 1.1 MB. Twice that is still a frame; more is not one
 /// this query has ever answered with.
 const MAX_FRAME_BYTES: usize = 2 * 1024 * 1024;
+
+/// The longest side a frame may have, in pixels.
+///
+/// The query asks for 1058×915 and every frame measured is exactly that, so
+/// this is about twice what the app asks for. Decoded, such a frame takes at
+/// most 32 MiB, and an ordinary one 3.7.
+const MAX_FRAME_SIDE: u32 = 2048;
 
 /// Observed steps requested first, at one frame per five minutes.
 ///
@@ -189,9 +198,13 @@ async fn metadata_body(response: reqwest::Response) -> Result<Vec<u8>, RadarErro
     body_within(response, MAX_METADATA_BYTES).await
 }
 
-/// A frame's body, refused past [`MAX_FRAME_BYTES`].
+/// A frame's body, refused past [`MAX_FRAME_BYTES`], and the picture in it,
+/// refused past [`MAX_FRAME_SIDE`].
 async fn frame_body(response: reqwest::Response) -> Result<Vec<u8>, RadarError> {
-    body_within(response, MAX_FRAME_BYTES).await
+    let body = body_within(response, MAX_FRAME_BYTES).await?;
+    bounded_png(&body, MAX_FRAME_SIDE).ok_or(RadarError::InvalidFrame {
+        max_side: MAX_FRAME_SIDE,
+    })
 }
 
 /// A successful answer's body, read no further than `limit` bytes.

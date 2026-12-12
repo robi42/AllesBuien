@@ -11,15 +11,13 @@ use std::{
 };
 
 use allesbuien_core::weather::{CurrentConditions, ForecastDay, WeatherData};
-use allesbuien_testkit::block_on;
+use allesbuien_testkit::{block_on, fixtures::ONE_PIXEL_PNG as PNG};
 use tempfile::{TempDir, tempdir};
 
 use super::{
     IconCache, IconFuture, IconSource, ReqwestIconSource, condition_codes, icon_body, missing_keys,
 };
 use crate::{icon_store::MAX_ICON_BYTES, services::AppRuntime};
-
-const PNG: &[u8] = b"\x89PNG\r\n\x1a\nbody";
 
 struct CountingSource {
     calls: AtomicUsize,

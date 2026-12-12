@@ -17,8 +17,9 @@
 //! left marked as loading once its own download is over.
 //!
 //! Every failure degrades to "no icon" rather than to an error: a miss, an
-//! unreachable CDN, an oversized body, or a damaged file all leave the code
-//! unwarmed, and the reserved QML slot stays empty instead of moving the text.
+//! unreachable CDN, an oversized body or picture, or a damaged file all leave
+//! the code unwarmed, and the reserved QML slot stays empty instead of moving
+//! the text.
 
 use std::{collections::BTreeSet, future::Future, path::PathBuf, pin::Pin, sync::Arc};
 
@@ -100,11 +101,9 @@ impl IconCache {
             return Some(cached);
         }
         let downloaded = source.get(&condition_icon::cdn_url(key)).await?;
-        if !icon_store::is_complete_png(&downloaded) {
-            return None;
-        }
-        icon_store::write(directory, &path, &downloaded);
-        Some(downloaded)
+        let icon = icon_store::usable(&downloaded)?;
+        icon_store::write(directory, &path, &icon);
+        Some(icon)
     }
 }
 

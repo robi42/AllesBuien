@@ -9,14 +9,14 @@
 use std::sync::Mutex;
 
 use super::{
-    BytesSource, CURRENT_RUN_HISTORY, FORECAST_STEPS, MAX_FRAME_BYTES, MAX_METADATA_BYTES,
-    MetadataUrls, PREFERRED_HISTORY, ReqwestRadarApi, frame_body, metadata_body,
-    metadata_of_a_current_run,
+    BytesSource, CURRENT_RUN_HISTORY, FORECAST_STEPS, MAX_FRAME_BYTES, MAX_FRAME_SIDE,
+    MAX_METADATA_BYTES, MetadataUrls, PREFERRED_HISTORY, ReqwestRadarApi, frame_body,
+    metadata_body, metadata_of_a_current_run,
 };
 use crate::{
     config::DEFAULT_RADAR_URL,
     radar::{MAX_RUN_FRAMES, RadarError, RadarFuture},
-    test_support::{block_on, sample_instant},
+    test_support::{block_on, png, sample_instant},
 };
 
 const STALE_RUN: &[u8] = br#"{"timestamp":"2026-09-02T12:18:00","timeOffset":2,"times":[]}"#;
@@ -161,9 +161,13 @@ fn a_run_accepts_the_preferred_window_and_the_fallback_asks_for_no_more() {
 /// An answer of `length` bytes that declares no length, so a reader can
 /// only refuse it as it streams.
 fn answered(status: u16, length: usize) -> reqwest::Response {
+    answered_with(status, vec![b'7'; length])
+}
+
+fn answered_with(status: u16, body: Vec<u8>) -> reqwest::Response {
     http::Response::builder()
         .status(status)
-        .body(vec![b'7'; length])
+        .body(body)
         .expect("an in-memory response")
         .into()
 }
@@ -197,9 +201,13 @@ fn each_answer_is_refused_one_byte_past_its_own_limit() {
 
 #[test]
 fn each_answer_at_its_own_limit_is_returned_whole() {
-    // Given / When
+    // Given: a frame at both of its limits, in bytes and in pixels.
+    let pixels = vec![7; MAX_FRAME_BYTES - png(1, 1, &[(b"IDAT", b"")]).len()];
+    let largest = png(MAX_FRAME_SIDE, MAX_FRAME_SIDE, &[(b"IDAT", &pixels)]);
+
+    // When
     let metadata = block_on(metadata_body(answered(200, MAX_METADATA_BYTES)));
-    let frame = block_on(frame_body(answered(200, MAX_FRAME_BYTES)));
+    let frame = block_on(frame_body(answered_with(200, largest)));
 
     // Then
     assert_eq!(
@@ -220,6 +228,29 @@ fn a_refused_status_is_still_reported_before_any_body_is_read() {
         assert!(
             matches!(answer, Err(RadarError::HttpStatus { status: 503 })),
             "{answer:?}"
+        );
+    }
+}
+
+#[test]
+fn a_frame_that_is_no_picture_of_its_kind_is_refused() {
+    // Given: a page where a frame should be, and a picture one pixel too wide.
+    let page = b"<html>Service unavailable</html>".to_vec();
+    let too_wide = png(MAX_FRAME_SIDE + 1, 1, &[(b"IDAT", b"pixels")]);
+
+    for body in [page, too_wide] {
+        // When
+        let frame = block_on(frame_body(answered_with(200, body)));
+
+        // Then
+        assert!(
+            matches!(
+                frame,
+                Err(RadarError::InvalidFrame {
+                    max_side: MAX_FRAME_SIDE
+                })
+            ),
+            "{frame:?}"
         );
     }
 }

@@ -86,6 +86,7 @@ pub fn radar_message(error: &RadarError, stale: bool) -> String {
         RadarError::Metadata(_)
         | RadarError::InvalidRunTimestamp { .. }
         | RadarError::ForeignAddress { .. }
+        | RadarError::InvalidFrame { .. }
         | RadarError::BodyTooLarge { .. } => DATA_HINT,
         RadarError::Cache(_) => "could not write the radar cache",
     };
@@ -122,6 +123,7 @@ mod tests {
                 "/home/someone/.local/state/allesbuien denied",
             )),
             RadarError::BodyTooLarge { limit: 2_097_152 },
+            RadarError::InvalidFrame { max_side: 2_048 },
             foreign_address(),
         ]
     }
@@ -197,6 +199,7 @@ mod tests {
         // Given / When: an answer refused past its limit arrived over a working
         // connection, so the connection is the one thing not to blame.
         let radar = radar_message(&RadarError::BodyTooLarge { limit: 2_097_152 }, false);
+        let picture = radar_message(&RadarError::InvalidFrame { max_side: 2_048 }, false);
         let weather = weather_message(
             &WeatherError::BodyTooLarge {
                 response: "weather feed",
@@ -206,7 +209,7 @@ mod tests {
         );
 
         // Then
-        for message in [radar, weather] {
+        for message in [radar, picture, weather] {
             assert!(message.contains("unexpected data"), "{message}");
         }
     }

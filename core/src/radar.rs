@@ -19,13 +19,11 @@ use serde::Deserialize;
 
 use crate::{bounded_body::BodyError, radar_cache::RadarCache};
 
-/// Runs kept on disk once a run has downloaded. A completed run accepted at
-/// most [`MAX_RUN_FRAMES`] frames, so three of them hold about 9 MiB at the
-/// 94 KiB frames on record, and accepted at most 192 MiB at the transport's
-/// 2 MiB frame limit. That is not a bound on the cache: pruning runs only after
-/// a run completes, so a run that fails or is cancelled keeps its frames until
-/// a later one does, and a frame already on disk is trusted by its path
-/// whatever its size.
+/// Runs kept on disk, the one being downloaded and any that failed part-way
+/// included. A run accepts at most [`MAX_RUN_FRAMES`] frames, so three of them
+/// hold about 9 MiB at the 94 KiB frames on record, and at most 192 MiB at the
+/// transport's 2 MiB frame limit. A frame already on disk is trusted by its
+/// path, so that bounds what the app writes there, not what anything else does.
 pub const MAX_CACHED_RUNS: usize = 3;
 
 /// The most frames one run accepts: the window the preferred metadata query
@@ -72,6 +70,8 @@ pub enum RadarError {
     ForeignAddress { address: String },
     #[error("radar response exceeded its {limit}-byte limit")]
     BodyTooLarge { limit: usize },
+    #[error("radar frame is not a whole PNG of at most {max_side} pixels a side")]
+    InvalidFrame { max_side: u32 },
     #[error("radar metadata is invalid: {0}")]
     Metadata(#[from] serde_json::Error),
     #[error("radar metadata has an invalid run timestamp: {timestamp}")]

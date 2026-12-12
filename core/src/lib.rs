@@ -1,4 +1,5 @@
 pub mod bounded_body;
+pub mod bounded_png;
 pub mod condition;
 pub mod config;
 pub mod datetime;

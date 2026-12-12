@@ -22,8 +22,13 @@ use allesbuien_core::{
     weather::{FeedApi, ReqwestFeedApi, WeatherError},
 };
 
+/// The least a frame can be: a header naming one pixel, and an end.
+const FRAME: &[u8] = b"\x89PNG\r\n\x1a\n\
+    \0\0\0\x0dIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0\0\0\0\0\
+    \0\0\0\0IEND\0\0\0\0";
+
 /// Serves `answers`, one connection each and in order, and returns its address.
-fn vendor(answers: Vec<String>) -> String {
+fn vendor(answers: Vec<Vec<u8>>) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind a loopback vendor");
     let address = address_of(&listener);
     thread::spawn(move || {
@@ -34,9 +39,7 @@ fn vendor(answers: Vec<String>) -> String {
             while !request.ends_with(b"\r\n\r\n") && stream.read(&mut byte).is_ok_and(|n| n == 1) {
                 request.extend_from_slice(&byte);
             }
-            stream
-                .write_all(answer.as_bytes())
-                .expect("answer a request");
+            stream.write_all(&answer).expect("answer a request");
         }
     });
     address
@@ -46,15 +49,17 @@ fn address_of(listener: &TcpListener) -> String {
     format!("http://{}", listener.local_addr().expect("a bound address"))
 }
 
-fn redirect_to(location: &str) -> String {
+fn redirect_to(location: &str) -> Vec<u8> {
     format!(
         "HTTP/1.1 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
     )
+    .into_bytes()
 }
 
-fn ok(body: &str) -> String {
+fn ok(body: &[u8]) -> Vec<u8> {
     let length = body.len();
-    format!("HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{body}")
+    let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n");
+    [head.as_bytes(), body].concat()
 }
 
 /// A listener nobody answers, whose queue remembers whoever connected.
@@ -122,14 +127,11 @@ fn a_frame_redirected_to_another_service_is_never_followed() {
 #[test]
 fn a_frame_redirected_within_its_own_host_is_followed() {
     // Given: the forward every live frame address answers with.
-    let radar = vendor(vec![redirect_to("/cdn/frame.png"), ok("png")]);
+    let radar = vendor(vec![redirect_to("/cdn/frame.png"), ok(FRAME)]);
     let api = ReqwestRadarApi::new(&radar).expect("client should build");
 
     // When / Then
-    assert_eq!(
-        run(api.frame(&radar)).expect("a followed frame"),
-        b"png".to_vec()
-    );
+    assert_eq!(run(api.frame(&radar)).expect("a followed frame"), FRAME);
 }
 
 #[test]
@@ -173,7 +175,7 @@ fn the_coordinates_are_never_forwarded_to_another_service() {
     // Given: a feed that answers, and a rain address that forwards its request,
     // which carries the viewer's location, to somewhere else.
     let service = service();
-    let feed = vendor(vec![ok("{}")]);
+    let feed = vendor(vec![ok(b"{}")]);
     let rain = vendor(vec![redirect_to(&address_of(&service))]);
     let api = ReqwestFeedApi::new(feed, rain).expect("client should build");
 

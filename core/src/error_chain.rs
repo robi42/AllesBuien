@@ -15,6 +15,10 @@ use std::error::Error;
 /// implementation from hanging the caller.
 const MAX_DEPTH: usize = 8;
 
+/// Longest description returned, in characters. A failed metadata request that
+/// quotes its whole address takes about half of it.
+const MAX_LENGTH: usize = 1_000;
+
 /// Formats `error` followed by its `source()` chain, innermost cause last.
 ///
 /// Consecutive duplicates are collapsed: wrapper types commonly re-`Display`
@@ -38,7 +42,23 @@ pub fn describe(error: &dyn Error) -> String {
         source = cause.source();
     }
 
-    rendered
+    printable(&rendered)
+}
+
+/// `text` as one line of a log: cut to [`MAX_LENGTH`], and with each control
+/// character replaced, because an error can quote what a vendor sent and a
+/// terminal would act on it.
+fn printable(text: &str) -> String {
+    text.chars()
+        .take(MAX_LENGTH)
+        .map(|letter| {
+            if letter.is_control() {
+                char::REPLACEMENT_CHARACTER
+            } else {
+                letter
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -132,5 +152,24 @@ mod tests {
         // Then: bounded, and the runaway tail is dropped rather than hanging.
         assert!(!described.contains("root"));
         assert!(described.starts_with("wrap"));
+    }
+
+    #[test]
+    fn quotes_no_control_character_and_no_more_than_a_log_line_needs() {
+        // Given: a vendor's text in an error, with a terminal escape, a line
+        // break, and more of it than anyone will read.
+        let vendor: &'static str =
+            Box::leak(format!("\x1b]0;title\x07\n{}", "x".repeat(5_000)).into());
+
+        // When
+        let described = describe(&layer(vendor, None));
+
+        // Then
+        assert!(
+            described.starts_with("\u{fffd}]0;title\u{fffd}\u{fffd}xx"),
+            "{described}"
+        );
+        assert!(!described.contains(char::is_control));
+        assert_eq!(described.chars().count(), super::MAX_LENGTH);
     }
 }
