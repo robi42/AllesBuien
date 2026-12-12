@@ -17,6 +17,7 @@ import QtQuick.Controls
 // disagreement would quietly become a single number.
 Label {
     id: scrimNotice
+    textFormat: Text.PlainText
 
     required property Theme theme
 

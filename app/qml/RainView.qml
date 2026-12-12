@@ -25,6 +25,7 @@ ColumnLayout {
         spacing: rainView.theme.spaceMd
 
         Label {
+            textFormat: Text.PlainText
             text: "Rain expectation"
             font.pointSize: rainView.theme.fontLabel
             font.bold: true
@@ -33,6 +34,7 @@ ColumnLayout {
         }
 
         Label {
+            textFormat: Text.PlainText
             text: rainView.weatherController.rainSummary
             font.pointSize: rainView.theme.fontLabel
             font.bold: true
@@ -121,6 +123,7 @@ ColumnLayout {
 
                 Label {
                     id: axisLabel
+                    textFormat: Text.PlainText
                     required property int index
                     required property var modelData
 

@@ -16,6 +16,7 @@ ColumnLayout {
     visible: metricChip.value.length > 0
 
     Label {
+        textFormat: Text.PlainText
         text: metricChip.label
         font.pointSize: metricChip.theme.fontCaption
         font.bold: true
@@ -27,6 +28,7 @@ ColumnLayout {
     }
 
     Label {
+        textFormat: Text.PlainText
         text: metricChip.value
         font.pointSize: metricChip.theme.fontValue
         font.bold: true

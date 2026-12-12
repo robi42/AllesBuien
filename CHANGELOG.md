@@ -9,6 +9,22 @@ renames that section after itself and its date.
 
 ## [Unreleased]
 
+### Security
+
+- A request now goes only to Buienradar over HTTPS, its subdomains included, or to an address set
+  with one of the `ALLESBUIEN_*_URL` variables. The radar's metadata names the address of every
+  frame, and any answer can be a redirect, and 0.3.0 and earlier requested both unread, so a
+  hostile or tampered answer could have the app send requests to services on the same machine or
+  its local network. The Omarchy plugin marketplace's review of 0.3.0 found this for the radar's
+  frames. The same held for redirects of the feed and the condition icons, and for the rain
+  expectation's, which carry the location and were held to HTTPS but not to Buienradar.
+- A feed answer can no longer make the window itself request anything. A forecast icon whose
+  address named no condition code was handed to Qt as the feed published it, and Qt also loads
+  the images that markup in a text names, so a station name or a weather description could do
+  the same. Such an icon's slot now stays empty, and all text is drawn as plain text.
+- A rain expectation row whose time is not a clock time shows as `?` in the rain summary and in
+  notifications, where some desktops read markup, rather than as the text it carried.
+
 ## [0.3.0] - 2026-12-01
 
 ### Added

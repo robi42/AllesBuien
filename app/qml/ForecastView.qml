@@ -70,6 +70,7 @@ ListView {
             spacing: forecastView.theme.spaceMd
 
             Label {
+                textFormat: Text.PlainText
                 text: forecastRow.weekday
                 font.pointSize: forecastView.theme.fontValue
                 font.bold: true
@@ -130,6 +131,7 @@ ListView {
                     }
 
                     Label {
+                        textFormat: Text.PlainText
                         text: forecastRow.rainChance > 0 ? (forecastRow.rainChance + "%") : ""
                         font.pointSize: forecastView.theme.fontLabel
                         font.bold: true
@@ -164,6 +166,7 @@ ListView {
                 }
 
                 Label {
+                    textFormat: Text.PlainText
                     text: forecastRow.minTemperature + "° / "
                     font.pointSize: forecastView.theme.fontValue
                     font.features: ({ tnum: 1 })
@@ -172,6 +175,7 @@ ListView {
                 }
 
                 Label {
+                    textFormat: Text.PlainText
                     text: forecastRow.maxTemperature + "°"
                     font.pointSize: forecastView.theme.fontValue
                     font.bold: true

@@ -68,6 +68,8 @@ pub enum RadarError {
     HttpStatus { status: u16 },
     #[error("radar request failed: {0}")]
     Request(#[from] reqwest::Error),
+    #[error("radar address is not Buienradar's: {address:?}")]
+    ForeignAddress { address: String },
     #[error("radar response exceeded its {limit}-byte limit")]
     BodyTooLarge { limit: usize },
     #[error("radar metadata is invalid: {0}")]

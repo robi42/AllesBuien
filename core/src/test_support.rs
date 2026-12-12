@@ -8,7 +8,9 @@
 //! here needs. Every future these tests await is hand-written against a fake and
 //! completes synchronously, so polling it to completion is the whole
 //! requirement — and one home for that loop is why the transport's tests did not
-//! arrive carrying a second copy of it.
+//! arrive carrying a second copy of it. The one question that does need a
+//! reactor, where a real client follows a redirect, is asked in
+//! `tests/redirects.rs`, and tokio is a dev-dependency for that file alone.
 
 use std::{
     future::Future,

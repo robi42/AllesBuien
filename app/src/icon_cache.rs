@@ -22,7 +22,9 @@
 
 use std::{collections::BTreeSet, future::Future, path::PathBuf, pin::Pin, sync::Arc};
 
-use allesbuien_core::{bounded_body::read_bounded, weather::WeatherData};
+use allesbuien_core::{
+    bounded_body::read_bounded, destination::Destinations, weather::WeatherData,
+};
 use futures::{StreamExt, stream};
 
 use crate::{condition_icon, icon_store, image_provider};
@@ -126,8 +128,10 @@ pub fn missing_keys(codes: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Downloads icons over HTTP, treating any non-success response, and any body
-/// past [`icon_store::MAX_ICON_BYTES`], as a miss.
+/// Downloads icons over HTTP, treating any non-success response, any redirect
+/// that leaves Buienradar, and any body past [`icon_store::MAX_ICON_BYTES`], as a
+/// miss. The first address needs no such check: [`condition_icon::cdn_url`]
+/// writes it, and the payload supplies no more of it than a validated code.
 pub struct ReqwestIconSource(reqwest::Client);
 
 impl ReqwestIconSource {
@@ -137,6 +141,7 @@ impl ReqwestIconSource {
         reqwest::Client::builder()
             .timeout(std::time::Duration::from_secs(10))
             .user_agent(allesbuien_core::config::USER_AGENT)
+            .redirect(Destinations::buienradar().redirect_policy())
             .build()
             .ok()
             .map(Self)

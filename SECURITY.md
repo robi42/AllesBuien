@@ -33,6 +33,10 @@ Nothing is piped into a shell, and GitHub is never asked which release is the la
 
 ## What the app accepts from Buienradar
 
+An answer can name an address: the radar's metadata names each frame's, and any answer can be a redirect. The app sends a request, and follows a redirect, only to `buienradar.nl` or a subdomain of it, over HTTPS on the standard port, or to the scheme, host, and port of an address set with `ALLESBUIEN_FEED_URL`, `ALLESBUIEN_RAINTEXT_URL`, or `ALLESBUIEN_RADAR_URL`, for the requests that variable configures. Anything else fails the request before it is sent. The host's name is checked, not the address it resolves to: a name under `buienradar.nl` that resolved to a private address would reach a server without Buienradar's certificate, and TLS would fail before a request is sent.
+
+The window requests nothing of its own. Condition icons and radar frames reach it only from the app's memory, never from an address an answer names, and all text is drawn as plain text, because Qt would otherwise load the images that markup in a station name or a weather description names.
+
 Every answer the app reads from Buienradar is read under a limit for its kind, sized from measured answers with ample room, and refused once it passes that limit: before its body is read when its `Content-Length` declares more, and otherwise at the chunk that would take it past the limit.
 
 | Answer | Measured on 24 November 2026 | Limit |

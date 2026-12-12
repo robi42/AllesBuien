@@ -39,9 +39,10 @@ pub const RETRY_AFTER_FAILURE: Duration = Duration::from_secs(30);
 /// Whether `error` is worth another attempt.
 ///
 /// Transport faults and 5xx replies are treated as transient. A 4xx means the
-/// request itself is wrong, and malformed metadata, an unusable run timestamp,
-/// or a cache failure all reproduce identically on a retry, so those surface
-/// immediately instead of stalling the viewer behind pointless waits.
+/// request itself is wrong, and malformed metadata, a frame address outside
+/// Buienradar, an unusable run timestamp, or a cache failure all reproduce
+/// identically on a retry, so those surface immediately instead of stalling the
+/// viewer behind pointless waits.
 ///
 /// An answer past its size limit usually reproduces too, and is retried all
 /// the same: it is an ordinary failed request, refused by the reader rather
@@ -53,9 +54,10 @@ pub fn is_retryable(error: &RadarError) -> bool {
     match error {
         RadarError::Request(_) | RadarError::BodyTooLarge { .. } => true,
         RadarError::HttpStatus { status } => *status >= 500,
-        RadarError::Metadata(_) | RadarError::InvalidRunTimestamp { .. } | RadarError::Cache(_) => {
-            false
-        }
+        RadarError::Metadata(_)
+        | RadarError::ForeignAddress { .. }
+        | RadarError::InvalidRunTimestamp { .. }
+        | RadarError::Cache(_) => false,
     }
 }
 
@@ -144,10 +146,14 @@ mod tests {
             timestamp: "not-a-timestamp".to_owned(),
         };
         let cache = RadarError::Cache(io::Error::other("disk full"));
+        let foreign = RadarError::ForeignAddress {
+            address: "http://127.0.0.1:8080/frame.png".to_owned(),
+        };
 
         // When / Then
         assert!(!is_retryable(&malformed));
         assert!(!is_retryable(&cache));
+        assert!(!is_retryable(&foreign));
     }
 
     #[test]
