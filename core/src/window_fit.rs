@@ -34,7 +34,12 @@
 //!   fitted when the window is created, and fitted again at each report of a
 //!   different screen while the window is launching, because Qt names the
 //!   primary screen until the window is mapped and the real monitor only
-//!   after. Each fitting raises it to the minimum of that moment on either
+//!   after. After the first screen, a fitting may shrink it but never grow
+//!   it: on a two-monitor Hyprland desktop Qt named the larger monitor for a
+//!   moment after showing the window on the smaller one, and Hyprland's
+//!   answer to that growth arrived after the shrink back and kept it. So a
+//!   window first reported on a small screen keeps that size on a larger one.
+//!   Each fitting raises it to the minimum of that moment on either
 //!   axis, since the window is resized to whatever the opening size says and
 //!   Qt applies a size below the minimum as readily as any other. Nothing else
 //!   moves it: a text size read during the launch changes only the zoom and the
@@ -179,19 +184,31 @@ impl WindowFitter {
 
     /// Takes the screen the window is on, returning whether the fit changed.
     /// While the window is launching, a screen other than the last one
-    /// reported fits the opening size again; a report of the same screen
-    /// fits nothing again.
+    /// reported fits the opening size again, which after the first screen
+    /// can only shrink it; a report of the same screen fits nothing again.
     pub fn track_screen(&mut self, screen: Screen) -> bool {
         let before = self.fit();
+        let first = self.screen.is_none();
         let moved = self.screen != Some(screen);
         self.screen = Some(screen);
         if moved && self.launching() {
-            self.opening = launch_opening(
+            let fitted = launch_opening(
                 self.design,
                 self.launch_base_size,
                 self.base_size,
                 self.screen,
             );
+            self.opening = if first {
+                fitted
+            } else {
+                at_least(
+                    Size {
+                        width: fitted.width.min(self.opening.width),
+                        height: fitted.height.min(self.opening.height),
+                    },
+                    self.fit().minimum,
+                )
+            };
         }
         self.fit() != before
     }

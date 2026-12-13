@@ -5,10 +5,12 @@
 //! publishes, so a published opening size that moves resizes the window to
 //! it, whatever size the window had. The opening size therefore moves only
 //! when the window is created and when it lands on another screen during the
-//! launch; a text size changes the zoom and the minimum, and Qt grows a window
-//! that has become too small by itself. This harness opens a window at the
-//! default 12 px on a 1920×1080 monitor, enlarges it to 1600×1000, and reads
-//! 14 px while it is still launching. When the opening size was raised to
+//! launch, where after the first screen it can only shrink; a text size
+//! changes the zoom and the minimum, and Qt grows a window that has become too
+//! small by itself. This harness opens a window at the default 12 px on the
+//! gate's 800×800 screen, at 852×696, reports a 1920×1080 monitor, which
+//! leaves that size alone, enlarges it to 1600×1000, and reads 14 px while it
+//! is still launching. When the opening size was raised to
 //! every new minimum, that poll cut the window down to 994×784.
 
 use std::{
@@ -81,7 +83,9 @@ fn launching(booted: &Harness) -> bool {
 
 #[test]
 fn a_text_size_read_while_launching_leaves_an_enlarged_window_alone() {
-    // Given: a window launching at the default 12 px on a 1920×1080 monitor.
+    // Given: a window launching at the default 12 px, opened on the 800×800
+    // screen and then reported on a 1920×1080 monitor, which caps the zoom
+    // no lower than 14 px asks.
     // The theme timer is an hour, so its own polls cannot end the launch
     // before the one this harness makes.
     let root = tempfile::tempdir().expect("a temporary root");
@@ -94,9 +98,9 @@ fn a_text_size_read_while_launching_leaves_an_enlarged_window_alone() {
         })
         .boot();
     booted.track_screen(1920, 1080, 1920, 1080);
-    pump_until("the window has focus at 980×760", SETTLE_BUDGET, || {
+    pump_until("the window has focus at 852×696", SETTLE_BUDGET, || {
         booted.process_events();
-        has_size((980, 760))
+        has_size((852, 696))
     });
 
     // When: the person enlarges it, and a poll then reads 14 px, while the
@@ -114,7 +118,7 @@ fn a_text_size_read_while_launching_leaves_an_enlarged_window_alone() {
 
     // Then: the zoom and the minimum follow the text size, the opening size
     // does not, and the window keeps the size the person gave it.
-    assert_eq!(published(&booted), (14_000, (994, 784), (980, 760)));
+    assert_eq!(published(&booted), (14_000, (994, 784), (852, 696)));
     settle(&booted);
     assert!(
         has_size(ENLARGED),
