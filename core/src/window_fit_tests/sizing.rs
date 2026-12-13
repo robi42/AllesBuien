@@ -5,12 +5,41 @@ use super::{DESIGN, fit, fit_on, monitor, size};
 use crate::window_fit::{Screen, WindowFitter, ZOOM_UNIT};
 
 #[test]
-fn twelve_px_is_the_window_as_designed_on_any_screen() {
-    // Given / When / Then
-    let designed = fit(ZOOM_UNIT, DESIGN.minimum, DESIGN.opening);
+fn twelve_px_draws_the_design_on_any_screen() {
+    // Given / When / Then: the zoom and the minimum are the design's on every
+    // screen, and so is the opening size wherever the room leaves it space.
     for screen in [None, Some(monitor(2560, 1440)), Some(monitor(800, 800))] {
-        assert_eq!(fit_on(12, screen), designed, "{screen:?}");
+        let fit = fit_on(12, screen);
+        assert_eq!(
+            (fit.zoom, fit.minimum),
+            (ZOOM_UNIT, DESIGN.minimum),
+            "{screen:?}"
+        );
     }
+    assert_eq!(fit_on(12, None).opening, DESIGN.opening);
+    assert_eq!(
+        fit_on(12, Some(monitor(2560, 1440))).opening,
+        DESIGN.opening
+    );
+}
+
+#[test]
+fn the_opening_size_takes_at_most_nine_tenths_of_the_room() {
+    // Given: a 1536×960 laptop panel. Its bar at 14 px leaves 1536×930, nine
+    // tenths of which is 1382×837.
+    // When / Then: 14 px opens 50 px lower than the 1143×887 it zooms to, and
+    // still above the 994×784 minimum.
+    assert_eq!(
+        fit_on(14, Some(monitor(1536, 960))),
+        fit(14_000, size(994, 784), size(1143, 837))
+    );
+
+    // And: at 12 px, nine tenths of 1536×934 holds the design.
+    assert_eq!(fit_on(12, Some(monitor(1536, 960))).opening, DESIGN.opening);
+
+    // And: on 800×800, nine tenths of the 800×774 left is 720×696, which the
+    // minimum raises to its own width.
+    assert_eq!(fit_on(12, Some(monitor(800, 800))).opening, size(852, 696));
 }
 
 #[test]
@@ -43,7 +72,7 @@ fn the_table_of_the_plan_holds() {
     assert_eq!(fit_on(9, None), fit(9_000, size(639, 504), size(735, 570)));
     assert_eq!(
         fit_on(20, Some(monitor(800, 800))),
-        fit(ZOOM_UNIT, DESIGN.minimum, DESIGN.opening)
+        fit(ZOOM_UNIT, DESIGN.minimum, size(852, 681))
     );
 }
 
@@ -73,11 +102,12 @@ fn before_any_screen_is_reported_nothing_caps_the_zoom() {
 
 #[test]
 fn a_screen_too_small_for_the_design_never_zooms_it_below_one() {
-    // Given / When / Then
+    // Given / When / Then: and the window opens at its minimum, the least it
+    // may be.
     assert_eq!(fit_on(20, Some(monitor(800, 800))).zoom, ZOOM_UNIT);
     assert_eq!(
         fit_on(12, Some(monitor(640, 480))),
-        fit(ZOOM_UNIT, DESIGN.minimum, DESIGN.opening)
+        fit(ZOOM_UNIT, DESIGN.minimum, DESIGN.minimum)
     );
 }
 
@@ -88,10 +118,11 @@ fn a_huge_base_size_saturates_instead_of_wrapping() {
     let on_screen = fit_on(u32::MAX, Some(monitor(1920, 1080)));
 
     // Then: nothing wrapped. On a screen, a bar that large leaves no room,
-    // so the zoom stays at 1.
+    // so the zoom stays at 1, and the opening size's height falls to the
+    // minimum's.
     assert_eq!(uncapped.zoom, u32::MAX);
     assert!(uncapped.minimum.width > 852 && uncapped.opening.height > 760);
-    assert_eq!(on_screen, fit(ZOOM_UNIT, DESIGN.minimum, DESIGN.opening));
+    assert_eq!(on_screen, fit(ZOOM_UNIT, DESIGN.minimum, size(980, 672)));
 }
 
 #[test]
@@ -123,7 +154,7 @@ fn a_larger_available_area_changes_nothing() {
 }
 
 #[test]
-fn wherever_the_room_holds_the_design_the_minimum_fits_it() {
+fn wherever_the_room_holds_the_design_both_sizes_keep_to_it() {
     // Given: every base size from 1 to 40 on a grid of screens.
     let mut checked = 0_u32;
     for base_size in 1..=40_u32 {
@@ -138,12 +169,18 @@ fn wherever_the_room_holds_the_design_the_minimum_fits_it() {
                 // When
                 let fit = fit_on(base_size, Some(monitor(width, height)));
 
-                // Then
+                // Then: the minimum fits the room, and the opening size takes
+                // no more than nine tenths of it, unless the minimum does.
                 let at = format!("{base_size} px on {width}×{height}");
+                let share = size(room.width * 9 / 10, room.height * 9 / 10);
                 assert!(fit.minimum.width <= room.width, "{at}: {fit:?}");
                 assert!(fit.minimum.height <= room.height, "{at}: {fit:?}");
                 assert!(fit.opening.width >= fit.minimum.width, "{at}: {fit:?}");
                 assert!(fit.opening.height >= fit.minimum.height, "{at}: {fit:?}");
+                let widest = share.width.max(fit.minimum.width);
+                let tallest = share.height.max(fit.minimum.height);
+                assert!(fit.opening.width <= widest, "{at}: {fit:?}");
+                assert!(fit.opening.height <= tallest, "{at}: {fit:?}");
                 checked += 1;
             }
         }

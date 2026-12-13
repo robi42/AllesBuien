@@ -6,10 +6,11 @@ use crate::window_fit::WindowFitter;
 
 #[test]
 fn while_launching_each_screen_re_fits_the_opening_size() {
-    // Given: a launch at 20 px that Qt first reports on its primary screen.
+    // Given: a launch at 20 px that Qt first reports on its primary screen,
+    // where nine tenths of the 1397 px below the bar is 1257.
     let mut fitter = WindowFitter::new(DESIGN, 20);
     fitter.track_screen(monitor(2560, 1440));
-    assert_eq!(fitter.fit().opening, size(1633, 1267));
+    assert_eq!(fitter.fit().opening, size(1633, 1257));
 
     // When: the window lands on another monitor, then a wrong report arrives
     // and is corrected, all before the launch ends.
@@ -139,4 +140,47 @@ fn a_repeated_report_of_the_same_screen_fits_nothing_again() {
     // Then: nothing is fitted again, so the window is not resized to 994×784.
     assert!(!changed);
     assert_eq!(fitter.fit().opening, size(980, 760));
+}
+
+#[test]
+fn after_the_first_screen_a_report_during_the_launch_never_grows_the_opening_size() {
+    // Given: a launch at 14 px that Qt first reports on a 1536×960 laptop
+    // panel, where the window is shown at 1143×837.
+    let mut fitter = WindowFitter::new(DESIGN, 14);
+    fitter.track_screen(monitor(1536, 960));
+    assert_eq!(fitter.fit().opening, size(1143, 837));
+
+    // When: Qt briefly names a 2560×1440 monitor, then the panel again, as it
+    // did on a two-monitor Hyprland desktop on 2026-12-13. There the window
+    // grew to 887 and Hyprland's answer to that growth came after the app had
+    // asked to shrink back, so the window stayed 887 on the panel.
+    fitter.track_screen(monitor(2560, 1440));
+    assert_eq!(fitter.fit().opening, size(1143, 837));
+    fitter.track_screen(monitor(1536, 960));
+
+    // Then: the opening size never moved.
+    assert!(fitter.launching());
+    assert_eq!(fitter.fit().opening, size(1143, 837));
+
+    // And: a smaller screen still shrinks it, to no less than the minimum.
+    fitter.track_screen(monitor(1280, 800));
+    assert_eq!(fitter.fit().opening, size(1123, 770));
+}
+
+#[test]
+fn a_window_first_reported_on_a_small_screen_keeps_its_size_on_a_larger_one() {
+    // Given: a launch at 20 px first reported on a 1280×800 panel.
+    let mut fitter = WindowFitter::new(DESIGN, 20);
+    fitter.track_screen(monitor(1280, 800));
+    assert_eq!(fitter.fit().opening, size(1104, 757));
+
+    // When: it lands on a 1920×1080 monitor during the launch.
+    fitter.track_screen(monitor(1920, 1080));
+
+    // Then: the opening size does not grow to 1512×1037; only the minimum,
+    // which Qt grows the window to by itself, follows the new screen.
+    assert_eq!(
+        fitter.fit(),
+        fit(18_517, size(1315, 1037), size(1315, 1037))
+    );
 }

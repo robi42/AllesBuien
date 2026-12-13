@@ -9,6 +9,19 @@ renames that section after itself and its date.
 
 ## [Unreleased]
 
+### Changed
+
+- The window opens at no more than nine tenths of the screen below the bar, in either direction,
+  so the title bar Omarchy gives a floating window no longer runs into the bar where the screen
+  would barely hold the window: on a 1536×960 laptop panel at a text size of 14 px it now opens
+  837 px tall rather than 887. Where the screen has room to spare, it opens at the size it always
+  did.
+- On a desktop with two monitors, the window opened on the smaller one no longer grows to fit the
+  larger one: Qt names the larger monitor for a moment after showing the window, and the window
+  kept the size it grew to. While it opens, a later screen can now make it smaller but not larger.
+- The optional Hyprland lines in the README now open the floating window in the middle of the
+  screen below the bar, with `center = true`, as Omarchy opens its own floating windows.
+
 ## [0.3.1] - 2026-12-13
 
 ### Security

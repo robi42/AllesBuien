@@ -35,12 +35,6 @@ use zoomed_window::{NORD, assert_zoomed, write_text_size};
 /// The play glyph's side, in layout units, from `RadarTransport.qml`.
 const GLYPH_SIDE: f64 = 12.0;
 
-/// The window the 1920×1080 monitor fits at 20 px: the opening size it lands at.
-const LANDED: Size = Size {
-    width: 1512,
-    height: 1037,
-};
-
 fn fit(zoom: u32, minimum: (u32, u32), opening: Size) -> WindowFit {
     let (width, height) = minimum;
     WindowFit {
@@ -124,27 +118,45 @@ fn glyph() -> (f64, f64) {
 }
 
 /// Before any event has run, the window is launching, and a report of the
-/// monitor it lands on re-fits its opening size. Returns the fit at launch.
-fn lands_on_a_monitor_while_launching(booted: &mut Harness) -> WindowFit {
+/// monitor it lands on re-fits its opening size, which after the screen QML
+/// reported during the boot can only shrink: to the monitor's own fit, no
+/// larger than the launch opening and no smaller than the monitor's minimum.
+/// Returns the fit at launch and that landed size, 1315×1037 under `bin/test`.
+fn lands_on_a_monitor_while_launching(booted: &mut Harness) -> (WindowFit, Size) {
     let launched = bridge_fit(booted);
     assert!(
         launching(booted),
         "a window that has run no event is launching"
     );
+    let mut on_monitor = WindowFitter::new(WINDOW, 20);
+    on_monitor.track_screen(Screen::from_report(1920, 1080, 1920, 1080).expect("a whole screen"));
+    let fitted = on_monitor.fit();
+    let landed = Size {
+        width: fitted
+            .opening
+            .width
+            .min(launched.opening.width)
+            .max(fitted.minimum.width),
+        height: fitted
+            .opening
+            .height
+            .min(launched.opening.height)
+            .max(fitted.minimum.height),
+    };
     booted.track_screen(1920, 1080, 1920, 1080);
-    assert_eq!(bridge_fit(booted), fit(18_517, (1315, 1037), LANDED));
-    launched
+    assert_eq!(bridge_fit(booted), fit(18_517, (1315, 1037), landed));
+    (launched, landed)
 }
 
 /// The window shows the zoom its screen allows, at the size it landed at, and
 /// the glyph's raster grows with the zoom while its footprint does not.
-fn shows_the_zoom_where_it_landed(booted: &Harness, launched: WindowFit) {
+fn shows_the_zoom_where_it_landed(booted: &Harness, launched: WindowFit, landed: Size) {
     pump_until(
         "the window has focus at its landed size",
         SETTLE_BUDGET,
         || {
             booted.process_events();
-            zoomed_window::has_size(LANDED)
+            zoomed_window::has_size(landed)
         },
     );
     let reported = reported_screen().expect("QML shows a whole screen");
@@ -167,16 +179,16 @@ fn shows_the_zoom_where_it_landed(booted: &Harness, launched: WindowFit) {
 
 /// Once the launch is over, another monitor moves the zoom and the minimum
 /// but never the opening size, and the window stays as it is.
-fn keeps_its_size_after_the_launch(booted: &mut Harness) {
+fn keeps_its_size_after_the_launch(booted: &mut Harness, landed: Size) {
     pump_until("the launch ends", SETTLE_BUDGET, || {
         booted.process_events();
         !launching(booted)
     });
     booted.track_screen(1280, 800, 1280, 800);
-    assert_eq!(bridge_fit(booted), fit(13_517, (960, 757), LANDED));
+    assert_eq!(bridge_fit(booted), fit(13_517, (960, 757), landed));
     settle(booted);
     assert!(
-        zoomed_window::has_size(LANDED),
+        zoomed_window::has_size(landed),
         "a monitor resized the window"
     );
     assert_holds_minimum(booted, "on a smaller monitor");
@@ -201,17 +213,17 @@ fn the_window_zooms_its_content_with_omarchys_text_size() {
         .boot();
 
     // When / Then: it lands on a 1920×1080 monitor and launches there.
-    let launched = lands_on_a_monitor_while_launching(&mut booted);
-    shows_the_zoom_where_it_landed(&booted, launched);
-    keeps_its_size_after_the_launch(&mut booted);
+    let (launched, landed) = lands_on_a_monitor_while_launching(&mut booted);
+    shows_the_zoom_where_it_landed(&booted, launched, landed);
+    keeps_its_size_after_the_launch(&mut booted, landed);
 
     // When / Then: the text size shrinks to 9 px, live.
     write_text_size(&shell_config, 9);
     waits_for_zoom(&booted, 9_000);
-    assert_eq!(bridge_fit(&booted), fit(9_000, (639, 504), LANDED));
+    assert_eq!(bridge_fit(&booted), fit(9_000, (639, 504), landed));
     assert_zoomed("at 9 px", 9_000);
     assert!(
-        zoomed_window::has_size(LANDED),
+        zoomed_window::has_size(landed),
         "a smaller text size resized the window"
     );
     assert_holds_minimum(&booted, "at 9 px");
@@ -219,7 +231,7 @@ fn the_window_zooms_its_content_with_omarchys_text_size() {
     // When / Then: `reset` removes the line, here the whole file.
     fs::remove_file(&shell_config).expect("the setting is removed");
     waits_for_zoom(&booted, ZOOM_UNIT);
-    assert_eq!(bridge_fit(&booted), fit(ZOOM_UNIT, (852, 672), LANDED));
+    assert_eq!(bridge_fit(&booted), fit(ZOOM_UNIT, (852, 672), landed));
     zoomed_window::assert_content_fills("at 12 px");
     assert_holds_minimum(&booted, "at 12 px");
 }

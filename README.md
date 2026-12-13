@@ -93,7 +93,7 @@ omarchy-display-text-size reset
 
 The open window follows either command within about two seconds. It zooms its whole content by the size over Omarchy's default of 12 px, so 16 px draws everything a third larger: the text, the radar, the icons, and the spacing between them, in the layout that was designed at 12 px. The window's minimum size grows with it, and the window grows when it has to; it never shrinks on its own.
 
-The zoom stops where the window's minimum would no longer fit the screen less Omarchy's bar, so 20 px on a 1080p screen draws about 1.54 times as large rather than 1.67. That limit only ever holds the zoom back, and never below 1: at 12 px the window is exactly what it always was, on any screen. The size the window opens at follows the text size too, once, when the app starts, and fits the monitor it opens on.
+The zoom stops where the window's minimum would no longer fit the screen less Omarchy's bar, so 20 px on a 1080p screen draws about 1.54 times as large rather than 1.67. That limit only ever holds the zoom back, and never below 1: at 12 px everything is drawn exactly as it always was, on any screen. The size the window opens at follows the text size too, once, when the app starts, and fits the monitor it opens on. It takes at most nine tenths of the screen below the bar in either direction, so on a laptop panel the window leaves room for the title bar Omarchy gives a floating window, and some space around both.
 
 AllesBuien reads only the `[font] base-size` line that command writes to `~/.config/omarchy/shell.toml`. A theme's own text size is not followed, and no stock theme sets one.
 
@@ -129,14 +129,14 @@ Nothing above touches your Hyprland configuration. If you want a keybinding and 
 
 ```lua
 o.bind("SUPER + ALT + W", "AllesBuien", { launch = "allesbuien", focus = "^allesbuien$" })
-o.window("allesbuien", { float = true })
+o.window("allesbuien", { float = true, center = true })
 ```
 
 ```bash
 hyprctl reload
 ```
 
-Without the second line the window tiles like any other, which is fine; the app does not depend on either line.
+`center = true` opens the floating window in the middle of the screen below the bar, as Omarchy opens its own floating windows. Without the second line the window tiles like any other, which is fine; the app does not depend on either line.
 
 ## Build from source
 
