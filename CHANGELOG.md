@@ -9,19 +9,24 @@ renames that section after itself and its date.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-13
+
 ### Security
 
-- A request now goes only to Buienradar over HTTPS, its subdomains included, or to an address set
-  with one of the `ALLESBUIEN_*_URL` variables. The radar's metadata names the address of every
-  frame, and any answer can be a redirect, and 0.3.0 and earlier requested both unread, so a
-  hostile or tampered answer could have the app send requests to services on the same machine or
-  its local network. The Omarchy plugin marketplace's review of 0.3.0 found this for the radar's
-  frames. The same held for redirects of the feed and the condition icons, and for the rain
-  expectation's, which carry the location and were held to HTTPS but not to Buienradar.
-- A feed answer can no longer make the window itself request anything. A forecast icon whose
-  address named no condition code was handed to Qt as the feed published it, and Qt also loads
-  the images that markup in a text names, so a station name or a weather description could do
-  the same. Such an icon's slot now stays empty, and all text is drawn as plain text.
+- The app now sends a request only to Buienradar over HTTPS, its subdomains included, or to the
+  server an `ALLESBUIEN_*_URL` variable names, for the requests that variable configures. The
+  radar's metadata names the address of every frame, and any answer can be a redirect, and 0.3.0
+  and earlier requested both unread, so a hostile or tampered answer could have the app send
+  requests to services on the same machine or its local network. The Omarchy plugin marketplace's
+  review of 0.3.0 found this for the radar's frames. The same held for redirects of the feed and
+  the condition icons, and for the rain expectation's, which carry the location and which 0.3.0
+  held to HTTPS but not to Buienradar. A feed, rain or radar answer that leads elsewhere now fails
+  its refresh, and the status line says the data from Buienradar was unexpected.
+- An answer can no longer make the window itself request anything. A forecast icon whose address
+  named no condition code was handed to Qt as the feed published it, and Qt also loads the images
+  that markup in a text names, so a station name, a weather description or a time in the rain
+  expectation could do the same. Such an icon's slot now stays empty, and all text is drawn as
+  plain text.
 - A rain expectation row whose time is not a clock time shows as `?` in the rain summary and in
   notifications, where some desktops read markup, rather than as the text it carried.
 - The radar cache on disk holds at most three runs, any that failed part-way included. 0.3.0 and
@@ -29,12 +34,17 @@ renames that section after itself and its date.
   frame that kept failing as much as through a hostile answer, every new run added its frames and
   nothing was removed. Runs now go in the order they were written rather than by the date they
   carry, so one dated far ahead no longer stays for good.
-- A radar frame or a condition icon has to be a whole PNG of at most 2048 or 512 pixels a side
-  before Qt decodes it, and only the parts that make up the picture are kept. A file well inside
-  its size limit could unpack to hundreds of megabytes of pixels or text. A frame that fails this
-  fails the refresh as a failed download does, and an icon's slot stays empty.
+- A radar frame or a condition icon is now accepted only if it is a whole PNG of at most 2048 or
+  512 pixels a side, and only the parts that make up the picture are kept. A file well inside its
+  size limit could unpack to hundreds of megabytes of pixels or text. A frame that fails this
+  fails the refresh as a failed download does, and an icon's slot stays empty. Icons an earlier
+  version stored are checked too. Its radar frames are not, and are gone after three new runs.
 - An error that quotes an answer is written to the log cut to 1 000 characters, with its control
   characters replaced, rather than as it came.
+- The `serde_json` crate is at 1.0.157, which fixes RUSTSEC-2026-0649, RUSTSEC-2026-0650 and
+  RUSTSEC-2026-0659. The first two need the crate's `raw_value` feature, which AllesBuien does
+  not turn on, and the third a map keyed by `bool`, which it never reads, so 0.3.0 was not
+  exposed, but it shipped an affected version.
 
 ### Fixed
 
@@ -213,7 +223,8 @@ renames that section after itself and its date.
 Bron: Buienradar.nl — weather data is used non-commercially with the attribution its terms
 require.
 
-[Unreleased]: https://github.com/robi42/AllesBuien/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/robi42/AllesBuien/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/robi42/AllesBuien/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/robi42/AllesBuien/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/robi42/AllesBuien/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/robi42/AllesBuien/releases/tag/v0.1.0

@@ -103,5 +103,6 @@ fi
 
 cp -- "$tmp/release.sha256" "$pin"
 printf '\nWrote %s:\n  %s\n\n' "$pin" "$line"
-printf 'Read the line, then commit and push it on main:\n'
-printf '  git add %s && git commit -m "Pin the %s release asset" -- %s\n' "$pin" "$tag" "$pin"
+printf 'Read the line, then commit it on a branch and merge its pull request:\n'
+printf '  git switch -c pin-%s && git add %s && git commit -m "Pin the %s release asset" -- %s\n' \
+  "$tag" "$pin" "$tag" "$pin"
