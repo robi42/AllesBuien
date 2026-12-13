@@ -9,6 +9,8 @@ renames that section after itself and its date.
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-13
+
 ### Changed
 
 - The window opens at no more than nine tenths of the screen below the bar, in either direction,
@@ -236,7 +238,8 @@ renames that section after itself and its date.
 Bron: Buienradar.nl — weather data is used non-commercially with the attribution its terms
 require.
 
-[Unreleased]: https://github.com/robi42/AllesBuien/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/robi42/AllesBuien/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/robi42/AllesBuien/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/robi42/AllesBuien/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/robi42/AllesBuien/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/robi42/AllesBuien/compare/v0.1.0...v0.2.0
