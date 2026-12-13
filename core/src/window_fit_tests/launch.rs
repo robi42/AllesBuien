@@ -6,10 +6,11 @@ use crate::window_fit::WindowFitter;
 
 #[test]
 fn while_launching_each_screen_re_fits_the_opening_size() {
-    // Given: a launch at 20 px that Qt first reports on its primary screen.
+    // Given: a launch at 20 px that Qt first reports on its primary screen,
+    // where nine tenths of the 1397 px below the bar is 1257.
     let mut fitter = WindowFitter::new(DESIGN, 20);
     fitter.track_screen(monitor(2560, 1440));
-    assert_eq!(fitter.fit().opening, size(1633, 1267));
+    assert_eq!(fitter.fit().opening, size(1633, 1257));
 
     // When: the window lands on another monitor, then a wrong report arrives
     // and is corrected, all before the launch ends.

@@ -8,13 +8,14 @@
 //! for every whole base size, and keeps floats, and the casts and comparisons
 //! they bring, out of the Qt bridge that publishes it.
 //!
-//! The rules, decided with the owner on 2026-11-21:
+//! The rules, decided with the owner on 2026-11-21, and the opening size's
+//! share of the room on 2026-12-13:
 //!
 //! - **The zoom** is the base size over 12, capped so the zoomed minimum size
 //!   fits the room the screen leaves. The cap limits only what the zoom adds:
-//!   it never takes the zoom below 1, so at 12 px the window is exactly today's
-//!   on any screen, also on one too small for it. Before any screen has been
-//!   reported there is no cap.
+//!   it never takes the zoom below 1, so at 12 px the content is drawn as
+//!   designed on any screen, also on one too small for it. Before any screen
+//!   has been reported there is no cap.
 //! - **The room** is the screen less Omarchy's bar, which on Wayland Qt does not
 //!   subtract itself: it reports the whole monitor as available. The bar is 26
 //!   px at 12 px and grows with the text size, as `[bar] scale-with-font` makes
@@ -24,7 +25,12 @@
 //!   layout inside is never handed less than its floor, and wherever the room
 //!   holds the design minimum, the zoomed one fits the room.
 //! - **The opening size** is the design opening size zoomed at the text size
-//!   read at creation, and bounded to the room when the zoom is above 1. It is
+//!   read at creation, and bounded to nine tenths of the room on either axis,
+//!   at any zoom. Omarchy draws a title bar above a floating window, outside
+//!   the size the window asks for, and Hyprland's `center` rule centres the
+//!   window itself in the room, so one that takes nearly all of the room runs
+//!   its title bar into the bar, as 1143×887 did on a 1536×960 laptop panel
+//!   at 14 px. Where the room is ample, the bound changes nothing. It is
 //!   fitted when the window is created, and fitted again at each report of a
 //!   different screen while the window is launching, because Qt names the
 //!   primary screen until the window is mapped and the real monitor only
@@ -50,6 +56,9 @@ const BAR_HEIGHT: u32 = 26;
 
 /// The polls after the first frame at which the launch ends.
 const LAUNCH_POLLS: u8 = 2;
+
+/// The share of the room the opening size may take on either axis, in tenths.
+const OPENING_TENTHS: u64 = 9;
 
 /// A width and a height, in logical pixels.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -232,19 +241,26 @@ fn launch_opening(
     )
 }
 
-/// The design opening size, zoomed for `base_size` and bounded to the room.
+/// The design opening size, zoomed for `base_size` and bounded to its share
+/// of the room.
 fn opening(design: WindowDesign, base_size: u32, screen: Option<Screen>) -> Size {
-    let zoom = zoom(design, base_size, screen);
-    let opening = rounded(design.opening, zoom);
-    match screen {
-        Some(screen) if zoom > ZOOM_UNIT => {
-            let room = room(screen, base_size);
-            Size {
-                width: opening.width.min(room.width),
-                height: opening.height.min(room.height),
-            }
+    let opening = rounded(design.opening, zoom(design, base_size, screen));
+    screen.map_or(opening, |screen| {
+        let share = opening_share(room(screen, base_size));
+        Size {
+            width: opening.width.min(share.width),
+            height: opening.height.min(share.height),
         }
-        _ => opening,
+    })
+}
+
+/// The part of `room` the opening size may take: [`OPENING_TENTHS`] of each
+/// side, rounded down.
+fn opening_share(room: Size) -> Size {
+    let share = |side: u32| saturate(u64::from(side) * OPENING_TENTHS / 10);
+    Size {
+        width: share(room.width),
+        height: share(room.height),
     }
 }
 
