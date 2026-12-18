@@ -10,7 +10,7 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
 name = "allesbuien"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "allesbuien-core",
  "allesbuien-harness",
@@ -28,7 +28,7 @@ dependencies = [
 
 [[package]]
 name = "allesbuien-core"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "futures",
  "http",
@@ -45,7 +45,7 @@ dependencies = [
 
 [[package]]
 name = "allesbuien-harness"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "allesbuien",
  "allesbuien-core",
@@ -56,7 +56,7 @@ dependencies = [
 
 [[package]]
 name = "allesbuien-testkit"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "allesbuien-core",
  "tempfile",
@@ -559,7 +559,7 @@ dependencies = [
 
 [[package]]
 name = "gen-basemap"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "image",
  "serde_json",

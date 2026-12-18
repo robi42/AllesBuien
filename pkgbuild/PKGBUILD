@@ -1,5 +1,5 @@
 pkgname=allesbuien
-pkgver=0.3.2
+pkgver=0.3.3
 pkgrel=1
 pkgdesc='Dutch weather and rain radar for Omarchy'
 arch=('x86_64')
