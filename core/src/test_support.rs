@@ -99,6 +99,12 @@ pub(crate) fn png(width: u32, height: u32, chunks: &[(&[u8; 4], &[u8])]) -> Vec<
     bytes
 }
 
+/// The frame every radar fake here serves: a whole picture, since the cache
+/// checks what it kept and downloads anything else again.
+pub(crate) fn served_frame() -> Vec<u8> {
+    png(2, 2, &[(b"IDAT", b"the pixels")])
+}
+
 /// A radar endpoint that answers every request from memory and counts downloads.
 pub(crate) struct StaticRadarApi {
     metadata: &'static [u8],
@@ -107,7 +113,7 @@ pub(crate) struct StaticRadarApi {
 }
 
 impl StaticRadarApi {
-    /// Serves `metadata` and a placeholder PNG body for every frame.
+    /// Serves `metadata`, and [`served_frame`] for every frame.
     pub(crate) const fn serving(metadata: &'static [u8]) -> Self {
         Self {
             metadata,
@@ -144,7 +150,7 @@ impl RadarApi for StaticRadarApi {
     fn frame<'a>(&'a self, _url: &'a str) -> RadarFuture<'a, Vec<u8>> {
         Box::pin(async move {
             self.downloads.fetch_add(1, Ordering::Relaxed);
-            Ok(b"png".to_vec())
+            Ok(served_frame())
         })
     }
 }

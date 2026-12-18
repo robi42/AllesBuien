@@ -42,14 +42,14 @@ const MAX_METADATA_BYTES: usize = 256 * 1024;
 /// 0.8 to 1.2 B a rain pixel, so a 1058×915 frame that is rain from edge to
 /// edge comes to about 1.1 MB. Twice that is still a frame; more is not one
 /// this query has ever answered with.
-const MAX_FRAME_BYTES: usize = 2 * 1024 * 1024;
+pub(crate) const MAX_FRAME_BYTES: usize = 2 * 1024 * 1024;
 
 /// The longest side a frame may have, in pixels.
 ///
 /// The query asks for 1058×915 and every frame measured is exactly that, so
 /// this is about twice what the app asks for. Decoded, such a frame takes at
 /// most 32 MiB, and an ordinary one 3.7.
-const MAX_FRAME_SIDE: u32 = 2048;
+pub(crate) const MAX_FRAME_SIDE: u32 = 2048;
 
 /// Observed steps requested first, at one frame per five minutes.
 ///

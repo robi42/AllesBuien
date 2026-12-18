@@ -15,9 +15,7 @@ use allesbuien_core::{
     weather::{FeedApi, WeatherData, WeatherError},
 };
 
-use crate::{
-    image_provider::FrameBytes, radar_frames::LoadedRefresh, services::NotificationService,
-};
+use crate::{radar_frames::FrameSet, services::NotificationService};
 
 /// Runs `attempt` until it succeeds, fails for good, or uses up its attempts.
 ///
@@ -43,26 +41,21 @@ where
     result
 }
 
-/// Downloads one radar run for `generation` and reads every frame into memory.
+/// Loads one radar run for `generation`, from the network and the cache, and
+/// captions its frames.
 ///
 /// # Errors
 ///
 /// Returns the run's transport, metadata, or cache error once retries are
-/// exhausted, or [`RadarError::Cache`] when a downloaded frame cannot be read.
+/// exhausted.
 pub(crate) async fn load_radar_run(
     api: Arc<dyn RadarApi>,
     state_dir: PathBuf,
     generation: GenerationId,
-) -> Result<LoadedRefresh, RadarError> {
+) -> Result<FrameSet, RadarError> {
     let client = RadarClient::new(api, state_dir);
     let refresh = with_retries(retry::is_retryable, || client.refresh(generation)).await?;
-    let frames = refresh
-        .frames
-        .iter()
-        .map(|frame| std::fs::read(&frame.path).map(FrameBytes::from))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(RadarError::Cache)?;
-    Ok(LoadedRefresh { refresh, frames })
+    Ok(FrameSet::from_refresh(refresh))
 }
 
 /// Fetches the feed for `location` and announces coming rain.
