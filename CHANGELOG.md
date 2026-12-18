@@ -9,6 +9,8 @@ renames that section after itself and its date.
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-18
+
 ### Security
 
 - A radar frame already on disk now goes through the same checks as a downloaded one each time it
@@ -246,7 +248,8 @@ renames that section after itself and its date.
 Bron: Buienradar.nl — weather data is used non-commercially with the attribution its terms
 require.
 
-[Unreleased]: https://github.com/robi42/AllesBuien/compare/v0.3.2...HEAD
+[Unreleased]: https://github.com/robi42/AllesBuien/compare/v0.3.3...HEAD
+[0.3.3]: https://github.com/robi42/AllesBuien/compare/v0.3.2...v0.3.3
 [0.3.2]: https://github.com/robi42/AllesBuien/compare/v0.3.1...v0.3.2
 [0.3.1]: https://github.com/robi42/AllesBuien/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/robi42/AllesBuien/compare/v0.2.0...v0.3.0
