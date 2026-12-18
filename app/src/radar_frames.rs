@@ -7,12 +7,6 @@ use allesbuien_core::{radar::RadarRefresh, radar_timeline::RadarTimeline};
 
 use crate::{image_provider::FrameBytes, radar_clock::frame_label};
 
-/// One metadata run whose frame PNGs have been read off the cache.
-pub(crate) struct LoadedRefresh {
-    pub(crate) refresh: RadarRefresh,
-    pub(crate) frames: Vec<FrameBytes>,
-}
-
 /// One radar run, captioned on this machine's clock and ready to replay.
 #[derive(Clone)]
 pub(crate) struct FrameSet {
@@ -22,21 +16,20 @@ pub(crate) struct FrameSet {
 }
 
 impl FrameSet {
-    pub(crate) fn from_loaded(loaded: LoadedRefresh) -> Self {
-        let offset_hours = loaded.refresh.time_offset_hours;
-        let utc_stamps: Vec<String> = loaded
-            .refresh
+    pub(crate) fn from_refresh(refresh: RadarRefresh) -> Self {
+        let offset_hours = refresh.time_offset_hours;
+        let (utc_stamps, frames): (Vec<String>, Vec<FrameBytes>) = refresh
             .frames
             .into_iter()
-            .map(|frame| frame.timestamp)
-            .collect();
+            .map(|frame| (frame.timestamp, FrameBytes::from(frame.bytes)))
+            .unzip();
         Self {
             timestamps: utc_stamps
                 .iter()
                 .map(|stamp| frame_label(stamp, offset_hours))
                 .collect(),
             utc_stamps,
-            frames: loaded.frames,
+            frames,
         }
     }
 
@@ -51,30 +44,25 @@ impl FrameSet {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use allesbuien_core::{
         datetime::LocalTimestamp,
         radar::{GenerationId, RadarFrame, RadarRefresh},
     };
 
-    use super::{FrameSet, LoadedRefresh};
+    use super::FrameSet;
     use crate::radar_clock::minutes_of;
 
-    fn loaded(stamps: &[&str], time_offset_hours: Option<i32>) -> LoadedRefresh {
-        LoadedRefresh {
-            refresh: RadarRefresh {
-                generation: GenerationId(1),
-                frames: stamps
-                    .iter()
-                    .map(|stamp| RadarFrame {
-                        timestamp: (*stamp).to_owned(),
-                        path: PathBuf::new(),
-                    })
-                    .collect(),
-                time_offset_hours,
-            },
-            frames: stamps.iter().map(|_| Vec::new().into()).collect(),
+    fn refreshed(stamps: &[&str], time_offset_hours: Option<i32>) -> RadarRefresh {
+        RadarRefresh {
+            generation: GenerationId(1),
+            frames: stamps
+                .iter()
+                .map(|stamp| RadarFrame {
+                    timestamp: (*stamp).to_owned(),
+                    bytes: Vec::new(),
+                })
+                .collect(),
+            time_offset_hours,
         }
     }
 
@@ -84,7 +72,7 @@ mod tests {
         let stamp = "2026-01-15T12:00:00";
 
         // When
-        let set = FrameSet::from_loaded(loaded(&[stamp], Some(2)));
+        let set = FrameSet::from_refresh(refreshed(&[stamp], Some(2)));
 
         // Then: pinning the shift rather than the digits keeps this host-agnostic.
         assert_eq!(
@@ -99,7 +87,7 @@ mod tests {
     #[test]
     fn the_raw_utc_stamps_survive_captioning() {
         // Given / When
-        let set = FrameSet::from_loaded(loaded(
+        let set = FrameSet::from_refresh(refreshed(
             &["2026-08-31T18:30:00", "2026-08-31T18:35:00"],
             Some(2),
         ));
@@ -113,7 +101,7 @@ mod tests {
     #[test]
     fn a_run_that_has_already_happened_is_observed_end_to_end() {
         // Given
-        let set = FrameSet::from_loaded(loaded(
+        let set = FrameSet::from_refresh(refreshed(
             &["2000-01-01T00:00:00", "2000-01-01T00:05:00"],
             Some(1),
         ));
@@ -129,7 +117,7 @@ mod tests {
     #[test]
     fn a_run_that_has_not_happened_yet_is_forecast_end_to_end() {
         // Given
-        let set = FrameSet::from_loaded(loaded(&["2999-01-01T00:00:00"], None));
+        let set = FrameSet::from_refresh(refreshed(&["2999-01-01T00:00:00"], None));
 
         // When
         let timeline = set.timeline();

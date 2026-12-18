@@ -1,9 +1,10 @@
-//! Regression coverage for persistent, fail-fast frame materialisation. What the
-//! cache then keeps on disk is [`super::retention_tests`]'.
+//! Regression coverage for persistent, fail-fast frame materialisation, and for
+//! the check a kept frame passes before it is served again. What the cache then
+//! keeps on disk is [`super::retention_tests`]'.
 
 use std::{
     future::Future,
-    path::Path,
+    path::{Path, PathBuf},
     pin::Pin,
     sync::{
         Arc, Mutex,
@@ -12,11 +13,12 @@ use std::{
     task::{Context, Poll},
 };
 
-use tempfile::tempdir;
+use tempfile::{TempDir, tempdir};
 
 use crate::{
     radar::{GenerationId, RadarApi, RadarClient, RadarError, RadarFuture},
-    test_support::{StaticRadarApi, block_on},
+    radar_transport::{MAX_FRAME_BYTES, MAX_FRAME_SIDE},
+    test_support::{StaticRadarApi, block_on, png, served_frame},
 };
 
 const ONE_FRAME_METADATA: &[u8] = br#"{
@@ -116,6 +118,19 @@ impl Drop for DelayedFrame<'_> {
     }
 }
 
+/// Lists one frame and refuses to serve it.
+struct NoFrameRadarApi;
+
+impl RadarApi for NoFrameRadarApi {
+    fn metadata(&self) -> RadarFuture<'_, Vec<u8>> {
+        Box::pin(async { Ok(ONE_FRAME_METADATA.to_vec()) })
+    }
+
+    fn frame<'a>(&'a self, _url: &'a str) -> RadarFuture<'a, Vec<u8>> {
+        Box::pin(async { Err(RadarError::HttpStatus { status: 503 }) })
+    }
+}
+
 fn delayed_client(state: &Path) -> (Arc<DelayedRadarApi>, RadarClient) {
     let api = Arc::new(DelayedRadarApi::new());
     let client = RadarClient::new(api.clone(), state.to_path_buf());
@@ -185,7 +200,77 @@ fn refresh_replaces_an_interrupted_temporary_frame_atomically() {
     // Then
     assert_eq!(
         std::fs::read(run_dir.join("frame-0.png")).expect("committed frame"),
-        b"png"
+        served_frame()
     );
     assert!(!pending.exists(), "temporary frame should be renamed");
+}
+
+/// A state directory whose only run already holds `frame` as its first, the way
+/// an older version left it, and that frame's path.
+fn kept_by_an_older_version(frame: &[u8]) -> (TempDir, PathBuf) {
+    let state = tempdir().expect("temp state");
+    let path = state.path().join("runs/202608292115/frame-0.png");
+    std::fs::create_dir_all(path.parent().expect("run directory")).expect("run directory");
+    std::fs::write(&path, frame).expect("a kept frame");
+    (state, path)
+}
+
+/// Frames no download would let through: one that decodes to far more than it
+/// weighs, one past the byte limit, and one cut short.
+fn refused_frames() -> [Vec<u8>; 3] {
+    let heavy = png(2, 2, &[(b"IDAT", &vec![0; MAX_FRAME_BYTES])]);
+    let mut short = served_frame();
+    short.pop();
+    [png(MAX_FRAME_SIDE + 1, 2, &[(b"IDAT", b"")]), heavy, short]
+}
+
+#[test]
+fn a_kept_frame_no_download_would_let_through_is_downloaded_again() {
+    for refused in refused_frames() {
+        // Given
+        let (state, path) = kept_by_an_older_version(&refused);
+        let api = Arc::new(StaticRadarApi::serving(ONE_FRAME_METADATA));
+        let client = RadarClient::new(api.clone(), state.path().to_path_buf());
+
+        // When
+        let refresh = block_on(client.refresh(GenerationId(1))).expect("refresh succeeds");
+
+        // Then
+        assert_eq!(api.downloads(), 1);
+        assert_eq!(std::fs::read(&path).expect("kept frame"), served_frame());
+        assert_eq!(refresh.frames[0].bytes, served_frame());
+    }
+}
+
+#[test]
+fn a_refused_frame_is_gone_even_when_its_download_fails() {
+    // Given
+    let (state, path) = kept_by_an_older_version(&refused_frames()[0]);
+    let client = RadarClient::new(Arc::new(NoFrameRadarApi), state.path().to_path_buf());
+
+    // When
+    let error = block_on(client.refresh(GenerationId(1))).expect_err("no frame to be had");
+
+    // Then
+    assert!(matches!(error, RadarError::HttpStatus { status: 503 }));
+    assert!(!path.exists(), "the refused frame is still on disk");
+}
+
+#[test]
+fn a_kept_frame_is_served_without_the_text_an_older_version_kept_with_it() {
+    // Given
+    let (state, _path) = kept_by_an_older_version(&png(
+        2,
+        2,
+        &[(b"zTXt", b"packed text"), (b"IDAT", b"the pixels")],
+    ));
+    let api = Arc::new(StaticRadarApi::serving(ONE_FRAME_METADATA));
+    let client = RadarClient::new(api.clone(), state.path().to_path_buf());
+
+    // When
+    let refresh = block_on(client.refresh(GenerationId(1))).expect("refresh succeeds");
+
+    // Then
+    assert_eq!(api.downloads(), 0);
+    assert_eq!(refresh.frames[0].bytes, served_frame());
 }

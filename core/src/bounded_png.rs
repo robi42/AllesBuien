@@ -1,4 +1,5 @@
-//! The check a downloaded picture passes before Qt may decode it.
+//! The check a picture passes before Qt may decode it, as it is downloaded and
+//! again whenever it is read back from the disk.
 //!
 //! What a picture weighs says little about what decoding it costs. A PNG is
 //! compressed, so one well inside [`crate::bounded_body`]'s limit can unpack to
@@ -12,10 +13,15 @@
 //! that make up the picture, which leaves Qt nothing else to unpack. The frames
 //! and icons Buienradar serves hold no other chunk and pass byte for byte.
 //!
+//! [`stored_png`] holds a picture on the disk to the same limits, because the
+//! file may be one an older version kept before it checked any.
+//!
 //! Each kind's longest side sits beside its transport, with what it was sized
 //! from. The time decoding takes is not bounded: pixel data padded past the
 //! picture's end costs Qt no memory but up to about a second, and only
 //! unpacking it here would tell.
+
+use std::{fs::File, io::Read, path::Path};
 
 const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
@@ -52,6 +58,24 @@ pub fn bounded_png(bytes: &[u8], max_side: u32) -> Option<Vec<u8>> {
     }
 }
 
+/// The picture kept at `path`, or [`None`] for one its download would be refused
+/// for: a file past `max_bytes`, or one [`bounded_png`] refuses. A file that is
+/// not there, or cannot be read, is no picture either.
+#[must_use]
+pub fn stored_png(path: &Path, max_bytes: usize, max_side: u32) -> Option<Vec<u8>> {
+    let bytes = read_within(File::open(path).ok()?, max_bytes)?;
+    bounded_png(&bytes, max_side)
+}
+
+/// All `source` holds, or [`None`] when that is more than `limit` bytes, of
+/// which it reads one past the limit and no more.
+fn read_within(source: impl Read, limit: usize) -> Option<Vec<u8>> {
+    let mut bytes = Vec::new();
+    let one_past = u64::try_from(limit).ok()?.saturating_add(1);
+    source.take(one_past).read_to_end(&mut bytes).ok()?;
+    (bytes.len() <= limit).then_some(bytes)
+}
+
 /// One chunk of a PNG: its data, and the `whole` of it with the length and the
 /// type before the data and the checksum after, which is Qt's to check.
 struct Chunk<'a> {
@@ -80,7 +104,7 @@ fn longest_side(header: &[u8]) -> Option<u32> {
 
 #[cfg(test)]
 mod tests {
-    use super::bounded_png;
+    use super::{bounded_png, read_within, stored_png};
     use crate::test_support::png;
 
     const MAX_SIDE: u32 = 100;
@@ -148,6 +172,35 @@ mod tests {
             ],
         );
         assert_eq!(picture, Some(expected));
+    }
+
+    #[test]
+    fn a_picture_on_the_disk_is_held_to_the_limits_of_its_download() {
+        // Given
+        let directory = tempfile::tempdir().expect("a temporary directory");
+        let path = directory.path().join("kept.png");
+        let served = png(96, 96, AS_SERVED);
+        std::fs::write(&path, &served).expect("a kept picture");
+        let stored = |max_bytes, max_side| stored_png(&path, max_bytes, max_side);
+
+        // When / Then
+        assert_eq!(stored(served.len(), 96).as_ref(), Some(&served));
+        assert_eq!(stored(served.len() - 1, 96), None);
+        assert_eq!(stored(served.len(), 95), None);
+        assert_eq!(stored_png(&directory.path().join("none"), 1, 1), None);
+    }
+
+    #[test]
+    fn a_file_past_the_limit_is_read_one_byte_past_it() {
+        // Given
+        let mut file: &[u8] = &[7; 100];
+
+        // When
+        let read = read_within(&mut file, 10);
+
+        // Then
+        assert_eq!(read, None);
+        assert_eq!(file.len(), 89);
     }
 
     #[test]

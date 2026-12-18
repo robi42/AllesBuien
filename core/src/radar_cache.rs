@@ -9,19 +9,27 @@
 //! reaches its final cache path only through a same-directory atomic rename, so
 //! an interrupted temporary write never masquerades as a cached frame.
 //!
+//! A frame already on disk is held to the limits its download would be, since an
+//! older version may have kept it before it checked any: one they refuse is
+//! deleted and downloaded again. What is checked is what is returned, so nothing
+//! reads the file a second time and shows what the check never saw.
+//!
 //! Old runs are removed before a run's first frame is asked for, not once it is
 //! complete: a run that fails part-way leaves its frames behind, and a vendor
 //! that never served a whole one would otherwise fill the disk with parts.
 
 use std::{
+    io::ErrorKind,
     path::{Path, PathBuf},
     time::SystemTime,
 };
 
 use futures::{StreamExt, TryStreamExt, stream};
 
-use crate::radar::{
-    MAX_CACHED_RUNS, MAX_RUN_FRAMES, MetadataTime, RadarApi, RadarError, RadarFrame,
+use crate::{
+    bounded_png::stored_png,
+    radar::{MAX_CACHED_RUNS, MAX_RUN_FRAMES, MetadataTime, RadarApi, RadarError, RadarFrame},
+    radar_transport::{MAX_FRAME_BYTES, MAX_FRAME_SIDE},
 };
 
 const MAX_CONCURRENT_FRAMES: usize = 4;
@@ -52,17 +60,15 @@ impl<'a> RadarCache<'a> {
                 let run_dir = &run_dir;
                 async move {
                     let path = run_dir.join(format!("frame-{index}.png"));
-                    if !path.exists() {
-                        let temporary = path.with_extension("png.tmp");
-                        let bytes = api.frame(&time.url).await?;
-                        std::fs::write(&temporary, bytes)?;
-                        std::fs::rename(temporary, &path)?;
-                    }
+                    let bytes = match stored_png(&path, MAX_FRAME_BYTES, MAX_FRAME_SIDE) {
+                        Some(kept) => kept,
+                        None => download(api, &time.url, &path).await?,
+                    };
                     Ok::<(usize, RadarFrame), RadarError>((
                         index,
                         RadarFrame {
                             timestamp: time.timestamp,
-                            path,
+                            bytes,
                         },
                     ))
                 }
@@ -77,6 +83,20 @@ impl<'a> RadarCache<'a> {
             .map(|(_index, frame)| frame)
             .collect())
     }
+}
+
+/// Fetches the frame at `url` and keeps it at `path`, in place of any file there
+/// that was not fit to serve, which goes first so a failed download leaves none.
+async fn download(api: &dyn RadarApi, url: &str, path: &Path) -> Result<Vec<u8>, RadarError> {
+    match std::fs::remove_file(path) {
+        Err(error) if error.kind() != ErrorKind::NotFound => return Err(error.into()),
+        _ => {}
+    }
+    let bytes = api.frame(url).await?;
+    let temporary = path.with_extension("png.tmp");
+    std::fs::write(&temporary, &bytes)?;
+    std::fs::rename(temporary, path)?;
+    Ok(bytes)
 }
 
 /// Cuts the cache to [`MAX_CACHED_RUNS`] runs, `current_run` always among them.

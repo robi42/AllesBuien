@@ -9,6 +9,14 @@ renames that section after itself and its date.
 
 ## [Unreleased]
 
+### Security
+
+- A radar frame already on disk now goes through the same checks as a downloaded one each time it
+  is read. One that is too large, in bytes or in pixels, or is not a whole PNG, is deleted and
+  downloaded again, and anything in it but the picture is left out. 0.3.1 and 0.3.2 checked only
+  what they downloaded, so a hostile frame that an older version had stored could still use up
+  memory after an update, if Buienradar named its run again.
+
 ## [0.3.2] - 2026-12-13
 
 ### Changed

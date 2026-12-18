@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use allesbuien_core::bounded_png::bounded_png;
+use allesbuien_core::bounded_png::{bounded_png, stored_png};
 
 /// Ceiling for one icon body, applied as it downloads and again to every
 /// stored file. The 43 icons the CDN served on 24 November 2026 measured 886
@@ -41,7 +41,7 @@ pub(crate) fn entry_path(directory: &Path, key: &str) -> PathBuf {
 /// version stored before it was checked.
 #[must_use]
 pub(crate) fn read(path: &Path) -> Option<Vec<u8>> {
-    std::fs::read(path).ok().and_then(|bytes| usable(&bytes))
+    stored_png(path, MAX_ICON_BYTES, MAX_ICON_SIDE)
 }
 
 /// The picture in an icon body, or [`None`] for a body past

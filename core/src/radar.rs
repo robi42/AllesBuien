@@ -22,8 +22,9 @@ use crate::{bounded_body::BodyError, radar_cache::RadarCache};
 /// Runs kept on disk, the one being downloaded and any that failed part-way
 /// included. A run accepts at most [`MAX_RUN_FRAMES`] frames, so three of them
 /// hold about 9 MiB at the 94 KiB frames on record, and at most 192 MiB at the
-/// transport's 2 MiB frame limit. A frame already on disk is trusted by its
-/// path, so that bounds what the app writes there, not what anything else does.
+/// transport's 2 MiB frame limit. That bounds what this version writes there: a
+/// larger frame an older one left goes when its run is asked for again, or with
+/// the run.
 pub const MAX_CACHED_RUNS: usize = 3;
 
 /// The most frames one run accepts: the window the preferred metadata query
@@ -47,7 +48,8 @@ pub struct GenerationId(pub u64);
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RadarFrame {
     pub timestamp: String,
-    pub path: PathBuf,
+    /// The PNG, inside the transport's limits whether it was downloaded or kept.
+    pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -261,14 +263,11 @@ mod tests {
             ("2026-08-29T21:25:00", "frame-2.png"),
         ];
         assert_eq!(refreshed.frames.len(), expected.len());
+        let run = state.path().join("runs/202608292115");
         for (frame, (timestamp, file)) in refreshed.frames.iter().zip(expected) {
             assert_eq!(frame.timestamp, timestamp);
-            assert!(frame.path.ends_with(file), "{}", frame.path.display());
-            assert!(
-                frame.path.is_file(),
-                "{} was never written",
-                frame.path.display()
-            );
+            let kept = std::fs::read(run.join(file)).expect("a frame on disk");
+            assert_eq!(frame.bytes, kept, "{file}");
         }
     }
 

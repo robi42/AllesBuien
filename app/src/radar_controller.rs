@@ -28,7 +28,7 @@ use cxx_qt_lib::{QString, QStringList};
 use crate::{
     image_provider, location_follow,
     qt_values::{interval_ms, or_empty},
-    radar_frames::{FrameSet, LoadedRefresh},
+    radar_frames::FrameSet,
     radar_reach::AdoptedRun,
     radar_state::{RadarControllerConfig, RadarControllerRust},
     refresh_job,
@@ -204,15 +204,14 @@ impl ffi::RadarController {
     fn apply_result(
         mut self: Pin<&mut Self>,
         generation: GenerationId,
-        result: Result<LoadedRefresh, RadarError>,
+        result: Result<FrameSet, RadarError>,
     ) {
         if generation.0 != *self.generation() {
             return;
         }
         self.as_mut().set_loading_notice(QString::default());
         match result {
-            Ok(loaded) => {
-                let set = FrameSet::from_loaded(loaded);
+            Ok(set) => {
                 let configured = self.configured_refresh_ms;
                 self.as_mut().apply_frame_set(generation.0, &set);
                 self.as_mut().rust_mut().last_good = Some(set);
