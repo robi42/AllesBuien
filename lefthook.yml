@@ -7,9 +7,9 @@
 # backups of them from the stash they all share. So an older one refuses to
 # run the hook instead. lefthook checks this before it runs a job or touches a
 # hook, and bin/check-fast's lefthook pin gate holds it to the pin in
-# mise.toml. 2.2.2 still drops its own backup by its position in that stash,
+# mise.toml. 2.3.3 still drops its own backup by its position in that stash,
 # which another worktree's stash can shift (evilmartians/lefthook#1619).
-min_version: "2.2.2"
+min_version: "2.3.3"
 
 # A commit fails when the hook finds no lefthook at all. Without this, the hook
 # script lefthook writes says it cannot find lefthook and lets the commit
